@@ -62,21 +62,22 @@ export function StockList() {
 
   return (
     <div className="content">
-      {toMake.length > 0 && (
-        <div className="card tomake">
-          <b>作るものリスト</b>
-          <span className="muted">（予定に対して在庫が足りない分）</span>
-          {toMake.map(({ s, need, first }) => (
-            <div className="kv" key={s.id}>
-              <span>
-                {s.name} <b className="neg">あと{need}個</b>
-                {first && <><br /><small className="muted">最初の予定 {labelMD(first)}{first <= addDays(t0, 1) ? '（もうすぐ）' : ''}</small></>}
-              </span>
-              <button className="btn btn-sec" style={{ padding: '4px 10px' }} onClick={() => made(s, need)}>作った（＋{need}）</button>
-            </div>
-          ))}
-        </div>
-      )}
+      <div className="card tomake">
+        <b>作るものリスト</b>
+        <span className="muted">（予定に対して在庫が足りない分）</span>
+        {toMake.length === 0 && (
+          <div className="muted" style={{ marginTop: 4 }}>今は作るものはありません。在庫が足りない予定を献立に入れると、ここに出ます。</div>
+        )}
+        {toMake.map(({ s, need, first }) => (
+          <div className="kv" key={s.id}>
+            <span>
+              {s.name} <b className="neg">あと{need}個</b>
+              {first && <><br /><small className="muted">最初の予定 {labelMD(first)}{first <= addDays(t0, 1) ? '（もうすぐ）' : ''}</small></>}
+            </span>
+            <button className="btn btn-sec" style={{ padding: '4px 10px' }} onClick={() => made(s, need)}>作った（＋{need}）</button>
+          </div>
+        ))}
+      </div>
       <div className="filters">
         {([['all', 'すべて'], ['single', '単品'], ['homemade', '手作りミックス'], ['commercial', '市販品'], ['short', '残0以下']] as const).map(([k, l]) => (
           <button key={k} className={kind === k ? 'on' : ''} onClick={() => setKind(k)}>{l}</button>
