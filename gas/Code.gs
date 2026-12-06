@@ -18,13 +18,14 @@ const SHEETS = {
   ingredients: {
     title: 'ingredients',
     headers: ['id', 'name', 'nutrition', 'iron', 'allergen', 'risk', 'status', 'first_date',
-              'solo_ng', 'stages', 'stage_index', 'note', 'updated_at', 'updated_by'],
+              'solo_ng', 'preference', 'stages', 'stage_index', 'note', 'updated_at', 'updated_by'],
     enums: {
       nutrition: ['carb', 'protein', 'vitamin'],
       iron: ['TRUE', 'FALSE'],
       risk: ['low', 'mid', 'high'],
       status: ['untried', 'watching', 'tried', 'ng'],
       solo_ng: ['TRUE', 'FALSE'],
+      preference: ['', 'like', 'normal', 'dislike'],
     },
   },
   stocks: {
@@ -68,66 +69,86 @@ const KEY_COLUMN = { settings: 'key' }; // それ以外は id
 // ───────────────────────── 初期データ ─────────────────────────
 // 段階（量のステップアップ）の提案値。設定画面・シートから変更可能。
 const STAGES = {
-  egg: ['固ゆで卵黄 耳かき1杯', '卵黄 小さじ1/4', '卵黄 小さじ1/2', '卵黄 1個分',
-        '全卵 小さじ1（白身を少量追加）', '全卵 1/3個', '全卵 1/2個', '全卵 2/3個'],
+  egg_yolk: ['固ゆで卵黄 耳かき1杯', '卵黄 小さじ1/4', '卵黄 小さじ1/2', '卵黄 1個分'],
+  egg_whole: ['全卵 小さじ1（白身を少量追加）', '全卵 1/3個', '全卵 1/2個', '全卵 2/3個'],
   wheat: ['うどん 小さじ1（約5g）', 'うどん 10g', 'うどん 20g', 'うどん 35g', 'うどん 55g', 'うどん 1食分（後期 60〜90g）'],
   milk: ['ヨーグルト 小さじ1', 'ヨーグルト 小さじ2', 'ヨーグルト 大さじ1', 'ヨーグルト 30g', 'ヨーグルト 50g', 'ヨーグルト 80g'],
   soy: ['豆腐 小さじ1', '豆腐 10g', '豆腐 25g', '豆腐 45g'],
-  nuts: ['ナッツパウダー/ペースト 耳かき1杯', '小さじ1/8', '小さじ1/4', '小さじ1/2', '小さじ1'],
+  nuts: ['パウダー/ペースト 耳かき1杯', '小さじ1/8', '小さじ1/4', '小さじ1/2', '小さじ1'],
 };
 
+// 食材名はぴよログの表記に合わせている（取込時に名前で突き合わせるため）
 // [name, nutrition, iron, allergen, risk, solo_ng, stagesKey]
+// risk: low = 野菜・果物・いも類（木・土にも新食材として入れられる）
 const INITIAL_INGREDIENTS = [
-  // 炭水化物
-  ['米', 'carb', false, '', 'mid', false, ''],
-  ['小麦（うどん・パン・そうめん）', 'carb', false, 'wheat', 'high', false, 'wheat'],
+  // 炭水化物（黄）
+  ['白米', 'carb', false, '', 'mid', false, ''],
+  ['米粉', 'carb', false, '', 'mid', false, ''],
   ['オートミール', 'carb', false, '', 'mid', false, ''],
+  ['コーンスターチ', 'carb', false, '', 'mid', false, ''],
+  ['うどん', 'carb', false, 'wheat', 'high', false, 'wheat'],
+  ['そうめん', 'carb', false, 'wheat', 'high', false, ''],
+  ['食パン', 'carb', false, 'wheat', 'high', false, ''],
   ['じゃがいも', 'carb', false, '', 'low', false, ''],
   ['さつまいも', 'carb', false, '', 'low', false, ''],
   ['里芋', 'carb', false, '', 'low', false, ''],
-  ['とうもろこし（コーン）', 'carb', false, '', 'low', false, ''],
-  // たんぱく質
-  ['卵', 'protein', true, 'egg', 'high', false, 'egg'],
+  ['とうもろこし', 'carb', false, '', 'low', false, ''],
+  // たんぱく質（赤）
+  ['卵黄', 'protein', true, 'egg', 'high', false, 'egg_yolk'],
+  ['全卵', 'protein', true, 'egg', 'high', false, 'egg_whole'],
   ['豆腐', 'protein', false, 'soy', 'mid', false, 'soy'],
   ['高野豆腐', 'protein', true, 'soy', 'mid', false, ''],
   ['納豆', 'protein', true, 'soy', 'mid', false, ''],
-  ['きな粉', 'protein', true, 'soy', 'mid', false, ''],
+  ['きなこ', 'protein', true, 'soy', 'mid', false, ''],
+  ['豆乳', 'protein', false, 'soy', 'mid', false, ''],
   ['しらす', 'protein', false, 'fish', 'mid', false, ''],
   ['鯛', 'protein', false, 'fish', 'mid', false, ''],
-  ['かれい', 'protein', false, 'fish', 'mid', false, ''],
+  ['カレイ', 'protein', false, 'fish', 'mid', false, ''],
+  ['ひらめ', 'protein', false, 'fish', 'mid', false, ''],
+  ['たら', 'protein', false, 'fish', 'mid', false, ''],
   ['鮭', 'protein', false, 'fish', 'mid', false, ''],
-  ['まぐろ', 'protein', true, 'fish', 'mid', false, ''],
-  ['かつお', 'protein', true, 'fish', 'mid', false, ''],
+  ['マグロ', 'protein', true, 'fish', 'mid', false, ''],
+  ['カツオ', 'protein', true, 'fish', 'mid', false, ''],
   ['鶏ささみ', 'protein', false, '', 'mid', false, ''],
   ['鶏むね肉', 'protein', false, '', 'mid', false, ''],
   ['鶏レバー', 'protein', true, '', 'mid', false, ''],
-  ['牛赤身', 'protein', true, '', 'mid', false, ''],
-  ['豚赤身', 'protein', false, '', 'mid', false, ''],
-  ['プレーンヨーグルト', 'protein', false, 'milk', 'high', false, 'milk'],
-  ['チーズ', 'protein', false, 'milk', 'high', false, ''],
+  ['牛肉', 'protein', true, '', 'mid', false, ''],
+  ['ヨーグルト', 'protein', false, 'milk', 'high', false, 'milk'],
+  ['カッテージチーズ', 'protein', false, 'milk', 'high', false, ''],
+  // ナッツ（種類ごとに管理）
   ['くるみ', 'protein', false, 'nuts', 'high', false, 'nuts'],
+  ['アーモンド', 'protein', false, 'nuts', 'high', false, 'nuts'],
   ['カシューナッツ', 'protein', false, 'nuts', 'high', false, 'nuts'],
-  ['ピーナッツ', 'protein', false, 'peanut', 'high', false, 'nuts'],
-  // ビタミン・ミネラル（野菜）
-  ['にんじん', 'vitamin', false, '', 'low', false, ''],
+  ['マカダミアナッツ', 'protein', false, 'nuts', 'high', false, 'nuts'],
+  ['ピスタチオ', 'protein', false, 'nuts', 'high', false, 'nuts'],
+  ['落花生（ピーナッツ）', 'protein', false, 'peanut', 'high', false, 'nuts'],
+  // ビタミン・ミネラル（緑）野菜
+  ['人参', 'vitamin', false, '', 'low', false, ''],
+  ['玉ねぎ', 'vitamin', false, '', 'low', false, ''],
   ['かぼちゃ', 'vitamin', false, '', 'low', false, ''],
-  ['玉ねぎ', 'vitamin', false, '', 'low', true, ''],
-  ['キャベツ', 'vitamin', false, '', 'low', false, ''],
-  ['白菜', 'vitamin', false, '', 'low', false, ''],
   ['大根', 'vitamin', false, '', 'low', false, ''],
   ['かぶ', 'vitamin', false, '', 'low', false, ''],
   ['ほうれん草', 'vitamin', true, '', 'low', false, ''],
   ['小松菜', 'vitamin', true, '', 'low', false, ''],
-  ['ブロッコリー', 'vitamin', false, '', 'low', false, ''],
+  ['キャベツ', 'vitamin', false, '', 'low', false, ''],
+  ['白菜', 'vitamin', false, '', 'low', false, ''],
   ['トマト', 'vitamin', false, '', 'low', false, ''],
+  ['ブロッコリー', 'vitamin', false, '', 'low', false, ''],
+  ['冬瓜', 'vitamin', false, '', 'low', false, ''],
+  ['ズッキーニ', 'vitamin', false, '', 'low', false, ''],
   ['なす', 'vitamin', false, '', 'low', false, ''],
-  ['きゅうり', 'vitamin', false, '', 'low', false, ''],
-  ['グリーンピース', 'vitamin', false, '', 'low', false, ''],
-  // ビタミン・ミネラル（果物）※果物は新食材リスク mid（木・土に入れない）としている
-  ['りんご', 'vitamin', false, '', 'mid', false, ''],
-  ['バナナ', 'vitamin', false, '', 'mid', false, ''],
-  ['いちご', 'vitamin', false, '', 'mid', false, ''],
-  ['みかん', 'vitamin', false, '', 'mid', false, ''],
+  ['オクラ', 'vitamin', false, '', 'low', false, ''],
+  ['グリンピース', 'vitamin', false, '', 'low', false, ''],
+  ['青のり', 'vitamin', true, '', 'low', false, ''],
+  // ビタミン・ミネラル（緑）果物
+  ['バナナ', 'vitamin', false, '', 'low', false, ''],
+  ['りんご', 'vitamin', false, '', 'low', false, ''],
+  ['いちご', 'vitamin', false, '', 'low', false, ''],
+  ['みかん', 'vitamin', false, '', 'low', false, ''],
+  ['もも', 'vitamin', false, '', 'low', false, ''],
+  ['梨', 'vitamin', false, '', 'low', false, ''],
+  ['すいか', 'vitamin', false, '', 'low', false, ''],
+  ['ブドウ', 'vitamin', false, '', 'low', false, ''],
 ];
 
 const INITIAL_SETTINGS = [
@@ -136,16 +157,19 @@ const INITIAL_SETTINGS = [
     { allergen: 'wheat', label: '小麦',  per_week: 3, min_gap: 2, max_gap: 3, slots: ['staple'],          meal_no: null, enabled: true },
     { allergen: 'milk',  label: '乳',    per_week: 2, min_gap: 3, max_gap: 4, slots: ['main', 'dessert'], meal_no: null, enabled: true },
     { allergen: 'soy',   label: '大豆',  per_week: 2, min_gap: 3, max_gap: 4, slots: ['main'],            meal_no: null, enabled: true },
-    { allergen: 'nuts',  label: 'ナッツ', per_week: 1, min_gap: 6, max_gap: 7, slots: ['dessert', 'side'], meal_no: 1,    enabled: true },
+    { allergen: 'nuts',  label: 'ナッツ', per_week: 1, min_gap: 6, max_gap: 7, slots: ['dessert', 'side'], meal_no: 1,    enabled: true, rotate: true },
   ]), '定期食材（自動配置）のルール'],
   ['new_food_rules', JSON.stringify({
     by_weekday: { mon: 'any', tue: 'any', wed: 'any', thu: 'low_only', fri: 'any', sat: 'low_only', sun: 'none' },
     max_per_day: 1,
     meal_no: 1,
+    low_risk: '野菜・果物・いも類（risk=low の食材）',
   }), '新食材ルール（any=可 / low_only=リスク低のみ / none=不可）'],
+  ['stale_days', '7', '作成から何日たったストックを「古い」と表示するか'],
   ['stage_advance_count', '3', '同じ段階を何回クリアしたら次段階を提案するか'],
-  ['weaning_phase', 'late', '離乳期 early(5-6か月) / middle(7-8) / late(9-11) / complete(12-18)'],
+  ['weaning_phase', 'middle', '離乳期 early(5-6か月) / middle(7-8) / late(9-11) / complete(12-18)'],
   ['weaning_targets', JSON.stringify({
+    early:    { grain: 'つぶしがゆ 小さじ1から', veg_fruit: 'すりつぶし 小さじ1から', protein: '豆腐・白身魚・卵黄 小さじ1から' },
     middle:   { grain: '全がゆ 50〜80g', veg_fruit: '20〜30g', protein: '魚10〜15g / 肉10〜15g / 豆腐30〜40g / 卵黄1〜全卵1/3 / 乳製品50〜70g' },
     late:     { grain: '全がゆ90g〜軟飯80g', veg_fruit: '30〜40g', protein: '魚15g / 肉15g / 豆腐45g / 全卵1/2 / 乳製品80g' },
     complete: { grain: '軟飯90g〜ご飯80g', veg_fruit: '40〜50g', protein: '魚15〜20g / 肉15〜20g / 豆腐50〜55g / 全卵1/2〜2/3 / 乳製品100g' },
@@ -188,7 +212,7 @@ function setup() {
       if (seen[r[0]]) return false; seen[r[0]] = true; return true;
     }).map(function (r) {
       return [newId_('ingredients'), r[0], r[1], String(r[2]).toUpperCase(), r[3], r[4], 'untried', '',
-              String(r[5]).toUpperCase(), r[6] ? JSON.stringify(STAGES[r[6]]) : '', r[6] ? '0' : '', '', now, 'setup'];
+              String(r[5]).toUpperCase(), '', r[6] ? JSON.stringify(STAGES[r[6]]) : '', r[6] ? '0' : '', '', now, 'setup'];
     });
     ingSheet.getRange(2, 1, rows.length, rows[0].length).setValues(rows);
   }
@@ -201,7 +225,7 @@ function setup() {
 
   const mcSheet = ss.getSheetByName('meal_counts');
   if (mcSheet.getLastRow() <= 1) {
-    mcSheet.getRange(2, 1, 1, 6).setValues([[newId_('meal_counts'), todayStr_(), '2', '初期値（設定画面で変更）', now, 'setup']]);
+    mcSheet.getRange(2, 1, 1, 6).setValues([[newId_('meal_counts'), todayStr_(), '2', '※開始日を実際の日に修正してください', now, 'setup']]);
   }
 
   // 合言葉（API トークン）
@@ -212,6 +236,51 @@ function setup() {
     props.setProperty('APP_TOKEN', token);
   }
   Logger.log('セットアップ完了。合言葉: ' + token + '（アプリの初回接続画面で入力してください）');
+}
+
+/**
+ * ぴよログの「離乳食食材リスト」から既食食材を取り込む。
+ * 1. タブ「import_piyolog」を作り、A列=食材名 / B列=はじめて食べた日(yyyy-MM-dd) / C列=好き嫌い(like/normal/dislike) を貼る（1行目は見出し）
+ * 2. この関数を実行 → ingredients の該当食材を「既食」にし、初回日・好き嫌いを書き込む。
+ *    マスタに無い食材は追加する（栄養区分は空なので後で入力）。
+ */
+function importPiyolog() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const src = ss.getSheetByName('import_piyolog');
+  if (!src) throw new Error('タブ「import_piyolog」がありません');
+  const rows = src.getDataRange().getDisplayValues().slice(1).filter(function (r) { return r[0]; });
+  const sh = ss.getSheetByName('ingredients');
+  const values = sh.getDataRange().getValues();
+  const h = values[0];
+  const col = function (n) { return h.indexOf(n); };
+  const byName = {};
+  for (let i = 1; i < values.length; i++) byName[String(values[i][col('name')])] = i;
+  const now = nowIso_();
+  let updated = 0, added = 0;
+  rows.forEach(function (r) {
+    const name = String(r[0]).trim(), date = String(r[1] || '').trim(), pref = String(r[2] || '').trim();
+    let i = byName[name];
+    if (i === undefined) {
+      const row = h.map(function () { return ''; });
+      row[col('id')] = newId_('ingredients'); row[col('name')] = name;
+      row[col('iron')] = 'FALSE'; row[col('solo_ng')] = 'FALSE'; row[col('risk')] = 'mid';
+      row[col('note')] = 'ぴよログから追加：栄養区分などを入力してください';
+      values.push(row); i = values.length - 1; byName[name] = i; added++;
+    } else { updated++; }
+    values[i][col('status')] = 'tried';
+    if (date) values[i][col('first_date')] = date;
+    if (pref) values[i][col('preference')] = pref;
+    values[i][col('updated_at')] = now; values[i][col('updated_by')] = 'piyolog';
+  });
+  sh.getRange(1, 1, values.length, h.length).setValues(values.map(function (r) { return r.map(String); }));
+  Logger.log('取込完了：更新 ' + updated + ' 件 / 追加 ' + added + ' 件');
+}
+
+/** 食材マスタを初期状態に戻す（ingredients の中身を消して setup の初期データを入れ直す） */
+function resetIngredients() {
+  const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('ingredients');
+  if (sh.getLastRow() > 1) sh.deleteRows(2, sh.getLastRow() - 1);
+  setup();
 }
 
 /** 合言葉を作り直したいときに実行 */
