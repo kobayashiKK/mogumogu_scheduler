@@ -61,10 +61,9 @@ export function MenuDay({ date, setDate }: { date: string; setDate: (d: string) 
     void store.ensureMenus(d);
   }
 
-  /** 週を移動したら、その週に今日があれば今日、なければ月曜を選ぶ */
+  /** 週の移動：▶は翌週の月曜、◀は前週の日曜を選ぶ（月曜で◀なら前日、日曜で▶なら翌日） */
   function goWeek(delta: number) {
-    const nws = addDays(ws, delta);
-    go(t >= nws && t <= addDays(nws, 6) ? t : nws);
+    go(delta > 0 ? addDays(ws, 7) : addDays(ws, -1));
   }
 
   function applyCount(count: number) {
