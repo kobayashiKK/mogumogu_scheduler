@@ -1,0 +1,65 @@
+# CLAUDE.md — もぐもぐスケジューラー
+
+離乳食の献立づくりを支えるスマホ向け Web アプリ。夫婦 2 人で使う個人開発。
+データベースは使わない。データは Google スプレッドシートに置き、Apps Script（GAS）の Web アプリを API にして読み書きする。
+公開先: GitHub Pages（`https://kobayashikk.github.io/mogumogu_scheduler/`）。
+
+## 構成
+
+| パス | 内容 |
+|---|---|
+| `app/` | アプリ本体（Vite 8 + React 19 + TypeScript 7、外部ライブラリなし） |
+| `gas/Code.gs` | スプレッドシートに貼る Apps Script（シート作成・初期データ・JSON API） |
+| `docs/basic-design.md` | 基本設計書（画面・データ・チェック仕様・フェーズ表）。**仕様を変えたらここも直す** |
+| `docs/setup-gas.md` | スプレッドシート／GAS／Pages のセットアップ手順・データ取り込み手順 |
+| `docs/mockups/`, `docs/images/` | 画面モック（HTML と PNG） |
+| `.github/workflows/deploy.yml` | main への push（`app/**` の変更）で test → build → Pages に公開 |
+
+## コマンド（`app/` で実行）
+
+```bash
+npm run dev      # http://localhost:5173 （初回画面の「デモモードで試す」でサンプルデータ）
+npm test         # vitest（lib/*.test.ts）
+npm run build    # tsc --noEmit && vite build → dist/
+npx tsc --noEmit # 型チェックだけ
+```
+
+- `tsc -b` や `noEmit` なしの tsc は使わない。`src/` に `.js` が出力され、Vite が `.ts` より先に `.js` を読んでしまう（`.gitignore` で除外済み）。
+- 画面の確認は `npm run build && npx vite preview --port 4173` を立てて Playwright で行う（デモモードを使い、iPhone 13 のエミュレーション）。
+
+## アプリの構造（`app/src/`）
+
+- `App.tsx` — タブ（献立 / ストック / 食材 / 設定）、保存ボタン（未保存があるときだけ「スプレッドシートに保存」）、競合ダイアログ
+- `lib/`
+  - `types.ts` — シートの行型（全カラム string）、ラベル定義
+  - `api.ts` — GAS API（POST、`Content-Type: text/plain` で CORS のプリフライトを避ける）。`url === 'demo'` なら `demo.ts` の localStorage バックエンド
+  - `store.ts` — 状態管理（`useStore`）。編集は `store.upsert/remove` で pending（キー `sheet:id`）に溜め、`store.save()` でまとめて送る。キャッシュは localStorage（`mogumogu.conn` / `mogumogu.cache`）
+  - `model.ts` — 共通の計算（`stockIngredients`, `stockNutritions`, `mealsPerDay`, `menusOf`, `plannedCount`, `madeInfo`, `amountLabel` など）
+  - `checks.ts` — 1 日のチェック `dayChecks`。コード: `nutrition` `ng` `solo` `dislike` `dup` `new_day` `new_meal` `new_count` `iron` `stage` `stock`、レベルは `err` / `warn` / `info`
+  - `rules.ts` — settings シートの JSON（定期食材・新食材の曜日ルール・段階）を読む
+  - `auto.ts` — 週の自動配置 `autoPlace`（ロックされていない auto の予定を置き直す）
+  - `record.ts` — 「食べた？」の記録（在庫を減らす・初回日と状態の更新）、段階を上げる提案
+  - `dates.ts` — 日付は常に `YYYY-MM-DD` 文字列で扱う（`today()`, `addDays`, `weekStart` は月曜始まり）
+- `screens/` — `MenuDay`（日の献立・週ストリップ・自動配置）、`MenuWeek`（週一覧・定期食材トラッカー）、`SlotSheet`（ストック選択と追加時の警告プレビュー）、`EatenSheet`、`Stocks`（一覧・作るものリスト・登録フォーム）、`Ingredients`、`Settings` + `RulesSettings`、`Setup`
+
+## データ（スプレッドシート）
+
+シート: `ingredients` / `stocks` / `menus` / `meal_counts` / `settings`（カラム定義は `gas/Code.gs` の `SHEETS` が正）。
+
+- 全セルを書式「書式なしテキスト（@）」で扱う。値はすべて文字列、真偽値は `'TRUE'` / `'FALSE'`、日付は `YYYY-MM-DD`。
+- 楽観ロック: 送信時に `base_updated_at` を付け、サーバー側の `updated_at` と違えば、その保存全体を中止して競合を返す（`store` が競合ダイアログを出す）。
+- カラムを増やすときは `gas/Code.gs` の `SHEETS`、`lib/types.ts`、`lib/demo.ts` のシードをそろえて直す。`setup()` は空のシートにしかヘッダーを書かないので、使用中のシートには列を手で足すよう案内する（末尾に足せば既存データはそのまま）。GAS を変えたらユーザーに「Code.gs を貼り直して、デプロイを新しいバージョンで更新」してもらう必要がある。
+- ドメインルール（詳細は設計書）: 新食材は 1 日 1 品、日曜は不可、木・土は低リスクのみ（果物は低リスク扱い）。苦手は警告だけで NG ではない。主食は重複チェックの対象外。ナッツは種類ごとに管理。ストックは作成から 7 日（設定値）で「古い」。在庫切れでも予定に入れられ、不足分は「作るものリスト」に出る。
+
+## 開発ルール
+
+- UI の文言・コメント・コミットメッセージは日本語。スマホ（幅 390px 前後）での見え方を優先する。
+- 一人で開発しているので main に直接マージして push してよい（作業ブランチで作業 → main に fast-forward）。
+- **公開リポジトリなので、次はコミットしない**: スプレッドシートの URL、GAS の Web アプリ URL、合言葉（APP_TOKEN）、子どもの日付などの個人データ（ぴよろぐの記録・食事回数の開始日など）。取り込み用の TSV などはリポジトリの外で渡す。
+- ロジックを変えたら `lib/*.test.ts` にテストを足す。`today()` に依存するテストは `vi.useFakeTimers()` + `vi.setSystemTime()` で日付を固定する。
+- 変更後は `npm test` と `npm run build` を通してから push。push 後は Actions の成功を確認する。
+
+## 今後の候補（未着手）
+
+- C8 目安量チェック（単位が混在するため保留）
+- Phase 4: 献立の複製ボタン、単品のまとめて登録、空き枠の自動提案
