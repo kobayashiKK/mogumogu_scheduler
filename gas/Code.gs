@@ -276,6 +276,79 @@ function importPiyolog() {
   Logger.log('取込完了：更新 ' + updated + ' 件 / 追加 ' + added + ' 件');
 }
 
+/**
+ * ストックをまとめて登録する。
+ * タブ「import_stocks」に次の列を貼って実行（1行目は見出し）：
+ *   A 名称 / B 種類(単品・手作り・市販) / C 構成食材(「・」区切りの食材名) / D 枠(主食・主菜・副菜・デザート。空なら自動)
+ *   E 1個あたりの量 / F 単位(g など) / G 在庫数 / H 作成日(yyyy-MM-dd) / I メモ
+ * 食材マスタに無い食材は「未食」として追加する（栄養区分は空なので後で入力）。
+ */
+function importStocks() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const src = ss.getSheetByName('import_stocks');
+  if (!src) throw new Error('タブ「import_stocks」がありません');
+  const rows = src.getDataRange().getValues().slice(1)
+    .map(function (r) { return r.map(cellToString_); })
+    .filter(function (r) { return r[0]; });
+
+  const ingSheet = ss.getSheetByName('ingredients');
+  const ingVals = ingSheet.getDataRange().getValues();
+  const ih = ingVals[0];
+  const ic = function (n) { return ih.indexOf(n); };
+  const byName = {};
+  for (let i = 1; i < ingVals.length; i++) {
+    byName[String(ingVals[i][ic('name')])] = { id: String(ingVals[i][ic('id')]), nutrition: String(ingVals[i][ic('nutrition')]) };
+  }
+
+  const KIND = { '単品': 'single', '手作り': 'homemade', '手作りミックス': 'homemade', 'ミックス': 'homemade', '市販': 'commercial', '市販品': 'commercial',
+                 single: 'single', homemade: 'homemade', commercial: 'commercial' };
+  const SLOT = { '主食': 'staple', '主菜': 'main', '副菜': 'side', 'デザート': 'dessert' };
+  const AUTO_SLOT = { carb: 'staple', protein: 'main', vitamin: 'side' };
+  const now = nowIso_();
+  const added = [];
+  const stockSheet = ss.getSheetByName('stocks');
+  const sh = SHEETS.stocks.headers;
+  const out = [];
+
+  rows.forEach(function (r) {
+    const names = r[2].split(/[・\/,、]/).map(function (x) { return x.trim(); }).filter(String);
+    const ids = names.map(function (n) {
+      if (!byName[n]) {
+        const row = ih.map(function () { return ''; });
+        const id = newId_('ingredients');
+        row[ic('id')] = id; row[ic('name')] = n; row[ic('iron')] = 'FALSE'; row[ic('solo_ng')] = 'FALSE';
+        row[ic('risk')] = 'mid'; row[ic('status')] = 'untried';
+        row[ic('note')] = 'ストック取込で追加：栄養区分などを入力してください';
+        row[ic('updated_at')] = now; row[ic('updated_by')] = 'import';
+        ingVals.push(row);
+        byName[n] = { id: id, nutrition: '' };
+        added.push(n);
+      }
+      return byName[n].id;
+    });
+    let slots = r[3].split(/[・\/,、]/).map(function (x) { return SLOT[x.trim()]; }).filter(Boolean);
+    if (!slots.length) {
+      slots = names.map(function (n) { return AUTO_SLOT[byName[n].nutrition]; }).filter(Boolean);
+      slots = slots.filter(function (x, i) { return slots.indexOf(x) === i; });
+    }
+    const o = {
+      id: newId_('stocks'), name: r[0], kind: KIND[r[1]] || (names.length > 1 ? 'homemade' : 'single'),
+      ingredient_ids: ids.join(','), slots: slots.join(','), amount: r[4], unit: r[5] || 'g', quantity: r[6] || '0',
+      made_date: r[7], stage_index: '', active: 'TRUE', note: r[8] || '', updated_at: now, updated_by: 'import',
+    };
+    out.push(sh.map(function (h) { return String(o[h] === undefined ? '' : o[h]); }));
+  });
+
+  if (added.length) {
+    ingSheet.getRange(1, 1, ingVals.length, ih.length).setNumberFormat('@')
+      .setValues(ingVals.map(function (r) { return r.map(cellToString_); }));
+  }
+  if (out.length) {
+    stockSheet.getRange(stockSheet.getLastRow() + 1, 1, out.length, sh.length).setNumberFormat('@').setValues(out);
+  }
+  Logger.log('ストック取込完了：' + out.length + ' 件' + (added.length ? ' / 新しく追加した食材：' + added.join('、') : ''));
+}
+
 /** 食材マスタを初期状態に戻す（ingredients の中身を消して setup の初期データを入れ直す） */
 function resetIngredients() {
   const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('ingredients');
