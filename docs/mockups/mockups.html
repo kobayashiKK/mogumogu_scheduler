@@ -1,0 +1,539 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>もぐもぐスケジューラー 画面モック</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: "IPAGothic", "WenQuanYi Zen Hei", "Hiragino Sans", "Noto Sans JP", sans-serif;
+         background: #e9e6e1; padding: 24px; display: flex; flex-wrap: wrap; gap: 32px; color: #333; }
+  .shot { width: 430px; padding: 20px; background: #e9e6e1; }
+  .caption { font-size: 15px; font-weight: bold; margin-bottom: 4px; }
+  .caption small { display: block; font-weight: normal; font-size: 12px; color: #666; margin-top: 2px; line-height: 1.5; }
+  .phone { width: 390px; background: #fffdf9; border-radius: 28px; border: 8px solid #222; overflow: hidden;
+           position: relative; margin-top: 10px; box-shadow: 0 6px 20px rgba(0,0,0,.2); }
+  .status { height: 26px; background: #fffdf9; font-size: 11px; display: flex; justify-content: space-between; padding: 6px 18px 0; color: #222; }
+  .appbar { background: #ff9f68; color: #fff; padding: 10px 14px; display: flex; align-items: center; gap: 8px; }
+  .appbar h1 { font-size: 16px; flex: 1; }
+  .appbar .btn-s { background: rgba(255,255,255,.25); border-radius: 14px; padding: 3px 10px; font-size: 12px; }
+  .content { padding: 10px 12px 14px; font-size: 13px; }
+  .tabbar { display: flex; border-top: 1px solid #ddd; background: #fff; }
+  .tabbar div { flex: 1; text-align: center; font-size: 11px; padding: 6px 0 10px; color: #999; }
+  .tabbar div b { display: block; width: 22px; height: 22px; margin: 0 auto 2px; border-radius: 6px; background: #ddd; }
+  .tabbar .on { color: #ff7a33; font-weight: bold; } .tabbar .on b { background: #ff9f68; }
+
+  /* week strip */
+  .weekstrip { display: flex; gap: 4px; margin-bottom: 8px; }
+  .weekstrip div { flex: 1; text-align: center; border-radius: 10px; padding: 4px 0; background: #f3efe9; font-size: 11px; }
+  .weekstrip div b { display: block; font-size: 15px; }
+  .weekstrip .sel { background: #ff9f68; color: #fff; }
+  .weekstrip i { display: block; height: 14px; font-style: normal; font-size: 10px; }
+  .dot-err { color: #d33; } .dot-warn { color: #d98a00; } .dot-ok { color: #3a9a3a; }
+  .weekstrip .sel i { color: #fff; }
+  .daynav { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+  .daynav b { font-size: 16px; }
+  .seg { display: inline-flex; border: 1px solid #ff9f68; border-radius: 14px; overflow: hidden; font-size: 11px; }
+  .seg span { padding: 3px 9px; color: #ff7a33; } .seg .on { background: #ff9f68; color: #fff; }
+
+  /* meal card */
+  .meal { background: #fff; border-radius: 14px; border: 1px solid #eee2d6; margin-bottom: 10px; overflow: hidden; }
+  .meal-h { display: flex; align-items: center; padding: 7px 10px; background: #fff5ec; gap: 6px; }
+  .meal-h b { font-size: 14px; flex: 1; }
+  .judge { display: flex; gap: 3px; }
+  .judge span { font-size: 10px; border-radius: 8px; padding: 2px 6px; font-weight: bold; }
+  .j-ok { background: #e5f5e5; color: #2e7d32; } .j-ng { background: #fde3e3; color: #c62828; }
+  .eatbtn { font-size: 10px; border: 1px solid #bbb; border-radius: 10px; padding: 2px 7px; color: #666; background: #fff; }
+  .eatbtn.done { background: #4caf50; color: #fff; border-color: #4caf50; }
+  .row { display: flex; align-items: flex-start; padding: 6px 10px; border-top: 1px dashed #f0e6dc; gap: 6px; min-height: 36px; }
+  .row .lbl { width: 50px; font-size: 11px; color: #888; padding-top: 6px; flex-shrink: 0; }
+  .row .chips { flex: 1; display: flex; flex-wrap: wrap; gap: 4px; }
+  .row .add { width: 24px; height: 24px; border-radius: 12px; border: 1px dashed #ccc; text-align: center; line-height: 22px; color: #bbb; font-size: 16px; flex-shrink: 0; }
+  .empty { color: #c9b8a8; font-size: 11px; padding-top: 6px; }
+
+  .chip { display: inline-flex; align-items: center; gap: 4px; border-radius: 9px; padding: 4px 7px; font-size: 12px; border: 1.5px solid transparent; position: relative; }
+  .chip small { font-size: 9.5px; color: #666; }
+  .c-carb { background: #fff1bf; border-color: #e8c34a; }
+  .c-pro  { background: #ffd9d6; border-color: #e57368; }
+  .c-vit  { background: #d8f0d4; border-color: #6cb563; }
+  .c-mix-vc { background: linear-gradient(135deg, #d8f0d4 0 50%, #fff1bf 50% 100%); border-color: #a9b85a; }
+  .c-mix-vp { background: linear-gradient(135deg, #d8f0d4 0 50%, #ffd9d6 50% 100%); border-color: #c49a6a; }
+  .c-mix-all{ background: linear-gradient(135deg, #fff1bf 0 33%, #ffd9d6 33% 66%, #d8f0d4 66% 100%); border-color: #c49a6a; }
+  .new { border: 2.5px solid #ff6a00 !important; box-shadow: 0 0 0 2px #ffe0c8; }
+  .tag { font-size: 9px; border-radius: 5px; padding: 1px 4px; font-weight: bold; color: #fff; }
+  .t-new { background: #ff6a00; } .t-fe { background: #8d5a3b; } .t-alg { background: #7e57c2; }
+  .t-auto { background: #4a90d9; } .t-lock { background: #777; } .t-stage { background: #26a69a; }
+  .grams { padding: 4px 10px 7px; font-size: 10px; color: #777; display: flex; gap: 8px; border-top: 1px solid #f5ede4; }
+  .bar { display: inline-block; width: 38px; height: 5px; background: #eee; border-radius: 3px; vertical-align: middle; overflow: hidden; }
+  .bar i { display: block; height: 100%; background: #ffb27d; }
+
+  .daysum { background: #fff; border-radius: 14px; border: 1px solid #eee2d6; padding: 8px 10px; margin-bottom: 8px; }
+  .daysum h3 { font-size: 13px; margin-bottom: 5px; }
+  .sumgrid { display: flex; gap: 5px; flex-wrap: wrap; }
+  .sumgrid span { font-size: 11px; border-radius: 8px; padding: 3px 7px; }
+  .alerts div { font-size: 11.5px; padding: 6px 8px; border-radius: 8px; margin-top: 5px; line-height: 1.4; }
+  .a-err { background: #fde3e3; color: #b71c1c; } .a-warn { background: #fff3d6; color: #8a5a00; } .a-info { background: #e6f0fb; color: #1d4f8a; }
+  .fab { display: flex; gap: 8px; margin-top: 8px; }
+  .fab div { flex: 1; text-align: center; border-radius: 22px; padding: 10px 0; font-weight: bold; font-size: 13px; }
+  .f1 { background: #4a90d9; color: #fff; } .f2 { background: #ff7a33; color: #fff; } .f3 { background: #fff; border: 1px solid #ccc; }
+
+  /* sheet / dialog */
+  .dim { position: absolute; inset: 0; background: rgba(0,0,0,.45); }
+  .sheet { position: absolute; left: 0; right: 0; bottom: 0; background: #fff; border-radius: 18px 18px 0 0; padding: 10px 14px 16px; font-size: 13px; }
+  .grab { width: 40px; height: 4px; background: #ccc; border-radius: 2px; margin: 0 auto 8px; }
+  .sheet h2, .dialog h2 { font-size: 15px; margin-bottom: 8px; }
+  .search { border: 1px solid #ddd; border-radius: 10px; padding: 7px 10px; color: #aaa; margin: 6px 0; font-size: 12px; }
+  .filters { display: flex; gap: 5px; margin-bottom: 6px; flex-wrap: wrap; }
+  .filters span { border: 1px solid #ddd; border-radius: 12px; padding: 2px 9px; font-size: 11px; }
+  .filters .on { background: #333; color: #fff; border-color: #333; }
+  .list .it { display: flex; align-items: center; padding: 7px 4px; border-bottom: 1px solid #f2f2f2; gap: 8px; }
+  .list .it .sw { width: 14px; height: 14px; border-radius: 4px; flex-shrink: 0; border: 1px solid rgba(0,0,0,.1); }
+  .list .it .nm { flex: 1; font-size: 13px; }
+  .list .it .nm small { display: block; font-size: 10px; color: #888; margin-top: 1px; }
+  .list .it .st { font-size: 11px; color: #555; text-align: right; }
+  .list .it.dis { opacity: .4; }
+  .list .it.sel { background: #fff5ec; border-radius: 8px; }
+  .stepper { display: inline-flex; align-items: center; border: 1px solid #ccc; border-radius: 14px; overflow: hidden; font-size: 13px; }
+  .stepper span { padding: 3px 10px; } .stepper .pm { background: #f3f3f3; }
+  .btnrow { display: flex; gap: 8px; margin-top: 10px; }
+  .btnrow div { flex: 1; text-align: center; padding: 10px 0; border-radius: 22px; font-weight: bold; }
+  .b-pri { background: #ff7a33; color: #fff; } .b-sec { border: 1px solid #ccc; }
+  .dialog { position: absolute; left: 16px; right: 16px; top: 120px; background: #fff; border-radius: 16px; padding: 14px; font-size: 12.5px; }
+  .tbl { width: 100%; border-collapse: collapse; font-size: 11.5px; }
+  .tbl th { text-align: left; background: #f7f2ec; padding: 5px; font-weight: normal; color: #777; }
+  .tbl td { padding: 6px 5px; border-bottom: 1px solid #f0f0f0; vertical-align: top; }
+
+  .card { background: #fff; border-radius: 12px; border: 1px solid #eee2d6; padding: 9px 10px; margin-bottom: 8px; }
+  .card .t { display: flex; align-items: center; gap: 6px; }
+  .card .t b { font-size: 14px; flex: 1; }
+  .kind { font-size: 10px; border-radius: 6px; padding: 1px 6px; background: #eee; }
+  .k-home { background: #ffe8d1; color: #a85400; } .k-com { background: #e0e8ff; color: #2f4fa8; } .k-one { background: #eee; color: #555; }
+  .ings { display: flex; gap: 4px; flex-wrap: wrap; margin: 5px 0; }
+  .ings span { font-size: 10.5px; border-radius: 6px; padding: 1px 6px; }
+  .meta { display: flex; justify-content: space-between; align-items: center; font-size: 11px; color: #666; }
+  .qty b { font-size: 16px; color: #333; }
+  .old { color: #c25b00; font-weight: bold; }
+
+  .form .f { margin-bottom: 9px; } .form label { display: block; font-size: 11px; color: #888; margin-bottom: 3px; }
+  .form .in { border: 1px solid #ddd; border-radius: 9px; padding: 7px 10px; font-size: 13px; background: #fff; }
+  .radio { display: flex; gap: 6px; } .radio span { flex: 1; text-align: center; border: 1px solid #ddd; border-radius: 9px; padding: 6px 0; font-size: 12px; }
+  .radio .on { border-color: #ff7a33; background: #fff1e6; color: #c25b00; font-weight: bold; }
+  .auto { font-size: 11px; background: #f6f6f6; border-radius: 9px; padding: 7px 10px; color: #555; line-height: 1.6; }
+
+  .sec { font-size: 12px; font-weight: bold; color: #c25b00; margin: 12px 0 6px; border-left: 3px solid #ff9f68; padding-left: 6px; }
+  .kv { display: flex; justify-content: space-between; padding: 7px 2px; border-bottom: 1px solid #f0ebe5; font-size: 12px; }
+  .kv span:last-child { color: #555; }
+  .dowgrid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; text-align: center; font-size: 10.5px; }
+  .dowgrid div { border-radius: 7px; padding: 4px 0; }
+  .ok2 { background: #e5f5e5; color: #2e7d32; } .veg { background: #fff3d6; color: #8a5a00; } .ng2 { background: #fde3e3; color: #c62828; }
+  .steps { list-style: none; } .steps li { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid #f2f2f2; font-size: 12px; }
+  .steps li i { width: 18px; height: 18px; border-radius: 9px; background: #ddd; color: #fff; font-style: normal; font-size: 10px; text-align: center; line-height: 18px; flex-shrink: 0; }
+  .steps li.done i { background: #26a69a; } .steps li.cur { background: #e8f6f4; border-radius: 8px; font-weight: bold; } .steps li.cur i { background: #ff7a33; }
+  .steps li small { margin-left: auto; color: #888; font-weight: normal; }
+
+  .wk-day { background: #fff; border-radius: 12px; border: 1px solid #eee2d6; padding: 6px 8px; margin-bottom: 6px; }
+  .wk-day .h { display: flex; align-items: center; gap: 6px; font-size: 12px; margin-bottom: 3px; }
+  .wk-day .h b { font-size: 13px; }
+  .wk-day .h .st { margin-left: auto; font-size: 10.5px; }
+  .wk-row { display: flex; gap: 3px; align-items: center; margin: 2px 0; flex-wrap: wrap; }
+  .wk-row .n { font-size: 9.5px; color: #999; width: 26px; }
+  .mini { font-size: 10px; border-radius: 6px; padding: 1px 5px; border: 1px solid transparent; }
+  .tracker { background: #fff; border-radius: 12px; border: 1px solid #eee2d6; padding: 7px 9px; margin-bottom: 8px; font-size: 11px; }
+  .tracker .tr { display: grid; grid-template-columns: 42px repeat(7, 1fr) 54px; align-items: center; gap: 2px; text-align: center; margin: 2px 0; }
+  .tracker .tr .l { text-align: left; font-weight: bold; }
+  .tracker .tr .r { font-size: 10px; color: #777; }
+  .on-d { width: 14px; height: 14px; border-radius: 7px; background: #7e57c2; display: inline-block; }
+  .off-d { width: 14px; height: 14px; border-radius: 7px; border: 1.5px dashed #ccc; display: inline-block; }
+  .legend { display: flex; gap: 6px; flex-wrap: wrap; font-size: 10px; margin-bottom: 8px; }
+  .legend span { border-radius: 6px; padding: 1px 6px; }
+  .rx { display: flex; gap: 5px; margin-top: 4px; } .rx span { flex: 1; text-align: center; border: 1px solid #ddd; border-radius: 8px; padding: 5px 0; font-size: 11px; }
+  .rx .on { background: #4caf50; color: #fff; border-color: #4caf50; } .rx .on-r { background: #ff7a33; color: #fff; border-color: #ff7a33; }
+</style>
+</head>
+<body>
+
+<!-- ================= 01 献立（1日表示） ================= -->
+<div class="shot" id="s01">
+  <div class="caption">① 献立（1日表示）※メイン画面
+    <small>上の曜日タブで日を切替（左右スワイプも可）。各曜日の下の記号はチェック結果（×エラー / !警告 / ○OK）。<br>
+    食材カードの背景色＝栄養区分（赤:たんぱく質 黄:炭水化物 緑:ビタミン・ミネラル）。ミックスは斜め塗り分け。</small></div>
+  <div class="phone">
+    <div class="status"><span>9:41</span><span>5G ■■■</span></div>
+    <div class="appbar"><h1>もぐもぐ献立</h1><span class="btn-s">週一覧</span><span class="btn-s">≡</span></div>
+    <div class="content">
+      <div class="daynav"><span>◀</span><b>2026年12月 第2週</b><span>▶</span></div>
+      <div class="weekstrip">
+        <div>月<b>7</b><i class="dot-ok">○</i></div>
+        <div>火<b>8</b><i class="dot-warn">!</i></div>
+        <div>水<b>9</b><i class="dot-ok">○</i></div>
+        <div class="sel">木<b>10</b><i>!</i></div>
+        <div>金<b>11</b><i></i></div>
+        <div>土<b>12</b><i></i></div>
+        <div>日<b>13</b><i class="dot-err">×</i></div>
+      </div>
+      <div class="daynav" style="margin:6px 0 8px"><b>12/10（木）</b><span class="seg"><span>2回食</span><span class="on">3回食</span></span></div>
+
+      <div class="meal">
+        <div class="meal-h"><b>1回目</b><span class="judge"><span class="j-ok">炭○</span><span class="j-ok">た○</span><span class="j-ok">ビ○</span></span><span class="eatbtn done">食べた</span></div>
+        <div class="row"><span class="lbl">主食</span><span class="chips"><span class="chip c-carb">5倍がゆ<small>2個·60g</small></span></span><span class="add">+</span></div>
+        <div class="row"><span class="lbl">主菜</span><span class="chips"><span class="chip c-pro">固ゆで卵 <span class="tag t-alg">卵</span><span class="tag t-stage">全卵1/3</span><span class="tag t-auto">自動</span></span></span><span class="add">+</span></div>
+        <div class="row"><span class="lbl">副菜</span><span class="chips"><span class="chip c-mix-vc">人参玉ねぎじゃが<small>1個·15g</small></span></span><span class="add">+</span></div>
+        <div class="row"><span class="lbl">デザート</span><span class="chips"><span class="chip c-vit">バナナ<small>10g</small></span></span><span class="add">+</span></div>
+        <div class="grams"><span>穀類 60/90g <span class="bar"><i style="width:66%"></i></span></span><span>野菜果物 25/35g <span class="bar"><i style="width:70%"></i></span></span><span>たんぱく 全卵1/3</span></div>
+      </div>
+
+      <div class="meal">
+        <div class="meal-h"><b>2回目</b><span class="judge"><span class="j-ok">炭○</span><span class="j-ok">た○</span><span class="j-ok">ビ○</span></span><span class="eatbtn">食べた？</span></div>
+        <div class="row"><span class="lbl">主食</span><span class="chips"><span class="chip c-carb">うどん <span class="tag t-alg">小麦</span><span class="tag t-auto">自動</span></span></span><span class="add">+</span></div>
+        <div class="row"><span class="lbl">主菜</span><span class="chips"><span class="chip c-pro">しらす<small>1個·10g</small></span></span><span class="add">+</span></div>
+        <div class="row"><span class="lbl">副菜</span><span class="chips"><span class="chip c-vit new">ブロッコリー <span class="tag t-new">NEW</span></span></span><span class="add">+</span></div>
+        <div class="row"><span class="lbl">デザート</span><span class="chips"><span class="empty">未設定</span></span><span class="add">+</span></div>
+      </div>
+
+      <div class="meal">
+        <div class="meal-h"><b>3回目</b><span class="judge"><span class="j-ok">炭○</span><span class="j-ng">た×</span><span class="j-ok">ビ○</span></span><span class="eatbtn">食べた？</span></div>
+        <div class="row"><span class="lbl">主食</span><span class="chips"><span class="chip c-carb">5倍がゆ<small>2個</small></span></span><span class="add">+</span></div>
+        <div class="row"><span class="lbl">主菜</span><span class="chips"><span class="empty">未設定</span></span><span class="add">+</span></div>
+        <div class="row"><span class="lbl">副菜</span><span class="chips"><span class="chip c-vit">人参ほうれん草 <span class="tag t-fe">Fe</span></span></span><span class="add">+</span></div>
+        <div class="row"><span class="lbl">デザート</span><span class="chips"><span class="chip c-mix-vp">きな粉バナナ <span class="tag t-fe">Fe</span></span></span><span class="add">+</span></div>
+      </div>
+
+      <div class="daysum">
+        <h3>12/10 の1日チェック</h3>
+        <div class="sumgrid"><span class="j-ng">警告 3件</span><span class="j-ok">鉄分 ○</span><span class="j-ok">新食材 1/1品</span><span class="j-ok">在庫 OK</span></div>
+        <div class="alerts">
+          <div class="a-warn">! 3回目：たんぱく質がありません</div>
+          <div class="a-warn">! 「人参」が1回目と3回目で重複しています（主食以外）</div>
+          <div class="a-info">i 新食材「ブロッコリー」：木曜は野菜のみ可 → OK（1日1品 OK）</div>
+          <div class="a-warn">! 新食材は1回目に入れるのがおすすめです（今は2回目）</div>
+        </div>
+      </div>
+      <div class="fab"><div class="f1">自動配置</div><div class="f2">保存</div></div>
+    </div>
+    <div class="tabbar"><div class="on"><b></b>献立</div><div><b></b>ストック</div><div><b></b>食材</div><div><b></b>設定</div></div>
+  </div>
+</div>
+
+<!-- ================= 02 週一覧 ================= -->
+<div class="shot" id="s02">
+  <div class="caption">② 週一覧
+    <small>1週間を縦に並べて全体を確認。上部は定期食材（卵・小麦・乳・大豆・ナッツ）の摂取トラッカー。<br>日をタップすると①の1日表示へ移動。</small></div>
+  <div class="phone">
+    <div class="status"><span>9:41</span><span>5G ■■■</span></div>
+    <div class="appbar"><h1>週一覧 12/7〜12/13</h1><span class="btn-s">1日表示</span></div>
+    <div class="content">
+      <div class="legend"><span class="c-carb">炭水化物</span><span class="c-pro">たんぱく質</span><span class="c-vit">ビタミン</span><span class="new" style="background:#fff">NEW</span></div>
+      <div class="tracker">
+        <div class="tr" style="color:#999;font-size:10px"><span class="l"></span><span>月</span><span>火</span><span>水</span><span>木</span><span>金</span><span>土</span><span>日</span><span class="r">目標</span></div>
+        <div class="tr"><span class="l">卵</span><span><i class="on-d"></i></span><span><i class="off-d"></i></span><span><i class="off-d"></i></span><span><i class="on-d"></i></span><span><i class="off-d"></i></span><span><i class="on-d"></i></span><span><i class="off-d"></i></span><span class="r">3/週 ○</span></div>
+        <div class="tr"><span class="l">小麦</span><span><i class="off-d"></i></span><span><i class="on-d"></i></span><span><i class="off-d"></i></span><span><i class="on-d"></i></span><span><i class="off-d"></i></span><span><i class="off-d"></i></span><span><i class="on-d"></i></span><span class="r">3/週 ○</span></div>
+        <div class="tr"><span class="l">乳</span><span><i class="off-d"></i></span><span><i class="off-d"></i></span><span><i class="on-d"></i></span><span><i class="off-d"></i></span><span><i class="on-d"></i></span><span><i class="off-d"></i></span><span><i class="off-d"></i></span><span class="r">2/週 ○</span></div>
+        <div class="tr"><span class="l">大豆</span><span><i class="off-d"></i></span><span><i class="off-d"></i></span><span><i class="off-d"></i></span><span><i class="on-d"></i></span><span><i class="off-d"></i></span><span><i class="off-d"></i></span><span><i class="off-d"></i></span><span class="r">1/2 !</span></div>
+        <div class="tr"><span class="l">ナッツ</span><span><i class="off-d"></i></span><span><i class="off-d"></i></span><span><i class="off-d"></i></span><span><i class="off-d"></i></span><span><i class="off-d"></i></span><span><i class="on-d"></i></span><span><i class="off-d"></i></span><span class="r">1/週 ○</span></div>
+      </div>
+
+      <div class="wk-day"><div class="h"><b>7（月）</b><span class="st dot-ok">○ OK</span></div>
+        <div class="wk-row"><span class="n">1回</span><span class="mini c-carb">かゆ</span><span class="mini c-pro">卵</span><span class="mini c-vit">かぼちゃ</span><span class="mini c-vit">りんご</span></div>
+        <div class="wk-row"><span class="n">2回</span><span class="mini c-carb">かゆ</span><span class="mini c-pro">鯛</span><span class="mini c-vit">小松菜</span></div>
+        <div class="wk-row"><span class="n">3回</span><span class="mini c-carb">パンがゆ</span><span class="mini c-pro">ささみ</span><span class="mini c-mix-vc">人参玉ねぎじゃが</span></div></div>
+      <div class="wk-day"><div class="h"><b>8（火）</b><span class="st dot-warn">! 警告1</span></div>
+        <div class="wk-row"><span class="n">1回</span><span class="mini c-carb">うどん</span><span class="mini c-pro">しらす</span><span class="mini c-vit">コーン</span></div>
+        <div class="wk-row"><span class="n">2回</span><span class="mini c-carb">かゆ</span><span class="mini c-pro">豆腐</span><span class="mini c-vit">コーン</span></div>
+        <div class="wk-row"><span class="n">3回</span><span class="mini c-carb">かゆ</span><span class="mini c-pro">鮭</span><span class="mini c-vit">ほうれん草</span></div></div>
+      <div class="wk-day"><div class="h"><b>9（水）</b><span class="st dot-ok">○ OK</span></div>
+        <div class="wk-row"><span class="n">1回</span><span class="mini c-carb">かゆ</span><span class="mini c-pro">ヨーグルト</span><span class="mini c-vit">にんじん</span></div>
+        <div class="wk-row"><span class="n">2回</span><span class="mini c-carb">かゆ</span><span class="mini c-pro">ささみ</span><span class="mini c-vit">キャベツ</span></div>
+        <div class="wk-row"><span class="n">3回</span><span class="mini c-carb">かゆ</span><span class="mini c-pro">鯛</span><span class="mini c-vit">白菜</span></div></div>
+      <div class="wk-day"><div class="h"><b>10（木）</b><span class="st dot-warn">! 警告2</span></div>
+        <div class="wk-row"><span class="n">1回</span><span class="mini c-carb">かゆ</span><span class="mini c-pro">卵</span><span class="mini c-mix-vc">人参玉ねぎじゃが</span><span class="mini c-vit">バナナ</span></div>
+        <div class="wk-row"><span class="n">2回</span><span class="mini c-carb">うどん</span><span class="mini c-pro">しらす</span><span class="mini c-vit new">ブロッコリー</span></div>
+        <div class="wk-row"><span class="n">3回</span><span class="mini c-carb">かゆ</span><span class="mini c-vit">人参ほうれん草</span><span class="mini c-mix-vp">きな粉バナナ</span></div></div>
+      <div class="wk-day"><div class="h"><b>11（金）</b><span class="st" style="color:#aaa">未入力</span></div></div>
+      <div class="wk-day"><div class="h"><b>12（土）</b><span class="st" style="color:#aaa">一部入力</span></div>
+        <div class="wk-row"><span class="n">1回</span><span class="mini c-pro">卵 <span class="tag t-auto">自動</span></span></div>
+        <div class="wk-row"><span class="n">2回</span><span class="mini c-vit">ナッツペースト <span class="tag t-auto">自動</span></span></div></div>
+      <div class="wk-day" style="border-color:#e57368"><div class="h"><b>13（日）</b><span class="st dot-err">× エラー</span></div>
+        <div class="wk-row"><span class="n">1回</span><span class="mini c-pro new">白身魚(かれい)</span></div>
+        <div class="alerts"><div class="a-err">× 日曜日に新食材「かれい」は入れられません</div></div></div>
+    </div>
+    <div class="tabbar"><div class="on"><b></b>献立</div><div><b></b>ストック</div><div><b></b>食材</div><div><b></b>設定</div></div>
+  </div>
+</div>
+
+<!-- ================= 03 枠編集 ================= -->
+<div class="shot" id="s03">
+  <div class="caption">③ 枠編集（ボトムシート）
+    <small>①の「＋」をタップすると下から表示。ストックを検索・絞込して選択（ドロップダウンの代わり）。<br>
+    作成日が古い順に並び、何日前に作ったか確認できる。選ぶ前に「入れたら出る警告」をプレビュー。</small></div>
+  <div class="phone" style="height:880px">
+    <div class="status"><span>9:41</span><span>5G ■■■</span></div>
+    <div class="appbar"><h1>もぐもぐ献立</h1></div>
+    <div class="content" style="opacity:.6">
+      <div class="meal"><div class="meal-h"><b>3回目</b></div>
+        <div class="row"><span class="lbl">主食</span><span class="chips"><span class="chip c-carb">5倍がゆ</span></span></div>
+        <div class="row"><span class="lbl">主菜</span><span class="chips"><span class="empty">未設定</span></span></div></div>
+    </div>
+    <div class="dim"></div>
+    <div class="sheet">
+      <div class="grab"></div>
+      <h2>12/10（木）3回目 ・ 主菜</h2>
+      <div style="font-size:11px;color:#888">現在：なし</div>
+      <div class="search">ストック名・食材名で検索</div>
+      <div class="filters"><span class="on">主菜向け</span><span>すべて</span><span class="c-pro">赤</span><span class="c-carb">黄</span><span class="c-vit">緑</span><span>在庫あり</span></div>
+      <div class="list">
+        <div class="it"><span class="sw c-pro"></span><span class="nm">鶏ささみ<small>単品 · 1個10g · 12/1作成（9日前）</small></span><span class="st">在庫2<br><span class="old">古い</span></span></div>
+        <div class="it sel"><span class="sw c-pro"></span><span class="nm">鮭フレーク<small>手作り · 1個10g · 12/3作成（7日前）</small></span><span class="st">在庫4</span></div>
+        <div class="it"><span class="sw c-pro"></span><span class="nm">しらす<small>単品 · 1個10g · 12/5作成（5日前）</small></span><span class="st">在庫3<br><span style="color:#d98a00">!重複</span></span></div>
+        <div class="it"><span class="sw c-pro"></span><span class="nm">高野豆腐 <span class="tag t-fe">Fe</span><span class="tag t-alg">大豆</span><small>単品 · 1個8g · 12/6作成（4日前）</small></span><span class="st">在庫5</span></div>
+        <div class="it"><span class="sw c-pro"></span><span class="nm">かれい <span class="tag t-new">NEW</span><small>単品 · 1個10g · 12/8作成（2日前）</small></span><span class="st">在庫3<br><span style="color:#d33">×リスク</span></span></div>
+        <div class="it dis"><span class="sw c-pro"></span><span class="nm">豆腐<small>単品 · 在庫切れ</small></span><span class="st">在庫0</span></div>
+      </div>
+      <div style="margin-top:10px;display:flex;align-items:center;gap:10px;font-size:12px">鮭フレーク を <span class="stepper"><span class="pm">−</span><span>1個（10g）</span><span class="pm">＋</span></span></div>
+      <div class="alerts"><div class="a-info">i 追加すると：3回目のたんぱく質 × → ○ / 警告なし</div></div>
+      <div class="btnrow"><div class="b-sec">＋ストック新規登録</div><div class="b-pri">追加する</div></div>
+    </div>
+  </div>
+</div>
+
+<!-- ================= 04 自動配置 ================= -->
+<div class="shot" id="s04">
+  <div class="caption">④ 自動配置プレビュー
+    <small>「自動配置」ボタンで、定期食材を前回摂取日からの間隔に合わせて配置。<br>
+    手動で入れた枠・固定した枠は上書きしない。確認してから「適用」（シートへの書込みは「保存」で確定）。</small></div>
+  <div class="phone" style="height:740px">
+    <div class="status"><span>9:41</span><span>5G ■■■</span></div>
+    <div class="appbar"><h1>もぐもぐ献立</h1></div>
+    <div class="dim" style="top:68px"></div>
+    <div class="dialog">
+      <h2>自動配置の結果（12/7〜12/13）</h2>
+      <table class="tbl">
+        <tr><th>食材</th><th>配置</th><th>使うストック</th></tr>
+        <tr><td><span class="tag t-alg">卵</span></td><td>月・木・土<br><span style="color:#888;font-size:10px">1回目 主菜</span></td><td>固ゆで卵（全卵1/3）<br><span style="color:#888;font-size:10px">在庫3 → 0</span></td></tr>
+        <tr><td><span class="tag t-alg">小麦</span></td><td>火・木・日<br><span style="color:#888;font-size:10px">主食</span></td><td>うどん<br><span style="color:#888;font-size:10px">在庫5 → 2</span></td></tr>
+        <tr><td><span class="tag t-alg">乳</span></td><td>水・金<br><span style="color:#888;font-size:10px">主菜/デザート</span></td><td>プレーンヨーグルト</td></tr>
+        <tr><td><span class="tag t-alg">大豆</span></td><td>木<br><span style="color:#888;font-size:10px">主菜</span></td><td>高野豆腐</td></tr>
+        <tr><td><span class="tag t-alg">ナッツ</span></td><td>土<br><span style="color:#888;font-size:10px">1回目 デザート</span></td><td>くるみパウダー<br><span style="color:#888;font-size:10px">在庫1 → 0</span></td></tr>
+      </table>
+      <div class="alerts">
+        <div class="a-warn">! 大豆：目標2回/週のうち1回のみ配置（在庫不足）。ストックを追加してください</div>
+        <div class="a-info">i 木曜の卵：手動入力済みのため、そのまま残しました</div>
+        <div class="a-info">i ナッツはまだ新食材のため、日曜を避けて土曜 1回目に配置</div>
+      </div>
+      <div style="margin-top:8px;font-size:11px">☑ 空いている枠も栄養が揃うように提案する（Phase 4）</div>
+      <div class="btnrow"><div class="b-sec">取消</div><div class="b-pri">適用する</div></div>
+    </div>
+  </div>
+</div>
+
+<!-- ================= 05 食べた記録 ================= -->
+<div class="shot" id="s05">
+  <div class="caption">⑤ 食べた記録（ボトムシート）
+    <small>各回の「食べた？」をタップ。食べた分だけストック在庫を減らし、新食材は初回日を記録して「様子見」に。<br>
+    反応があれば「NG（アレルギー）」にでき、以降の献立ではエラー表示。</small></div>
+  <div class="phone" style="height:760px">
+    <div class="status"><span>9:41</span><span>5G ■■■</span></div>
+    <div class="appbar"><h1>もぐもぐ献立</h1></div>
+    <div class="dim" style="top:68px"></div>
+    <div class="sheet">
+      <div class="grab"></div>
+      <h2>12/10（木）2回目 の記録</h2>
+      <div class="card"><div class="t"><span class="chip c-carb">うどん</span><b></b></div>
+        <div class="rx"><span class="on">食べた</span><span>少し残した</span><span>食べなかった</span></div></div>
+      <div class="card"><div class="t"><span class="chip c-pro">しらす</span><b></b></div>
+        <div class="rx"><span class="on">食べた</span><span>少し残した</span><span>食べなかった</span></div></div>
+      <div class="card" style="border-color:#ff6a00"><div class="t"><span class="chip c-vit new">ブロッコリー <span class="tag t-new">NEW</span></span><b></b></div>
+        <div class="rx"><span class="on">食べた</span><span>少し残した</span><span>食べなかった</span></div>
+        <div style="font-size:11px;margin:8px 0 3px;color:#888">初めての食材：反応は？（後から変更可）</div>
+        <div class="rx"><span class="on">問題なし</span><span>様子見</span><span>反応あり(NG)</span></div>
+        <div class="search" style="margin-bottom:0">メモ（例：口の周りが少し赤い）</div></div>
+      <div class="auto">保存すると：在庫 うどん 3→2 / しらす 3→2 / ブロッコリー 4→3<br>ブロッコリーの初回日 = 12/10 を記録</div>
+      <div class="btnrow"><div class="b-sec">キャンセル</div><div class="b-pri">記録する</div></div>
+    </div>
+  </div>
+</div>
+
+<!-- ================= 06 ストック一覧 ================= -->
+<div class="shot" id="s06">
+  <div class="caption">⑥ ストック一覧
+    <small>作成日の古い順に表示（何日前に作ったか表示）。「予定」＝今後の献立に入っている数、「残」＝在庫−予定。<br>
+    冷凍庫から追加・廃棄したときは −/＋ で直接調整。</small></div>
+  <div class="phone">
+    <div class="status"><span>9:41</span><span>5G ■■■</span></div>
+    <div class="appbar"><h1>ストック</h1><span class="btn-s">＋登録</span></div>
+    <div class="content">
+      <div class="filters"><span class="on">すべて</span><span>単品</span><span>手作りミックス</span><span>市販品</span><span>残0以下</span></div>
+      <div class="filters"><span class="on">作成日が古い順</span><span>名前順</span><span>残が少ない順</span></div>
+      <div class="card"><div class="t"><b>鶏ささみ</b><span class="kind k-one">単品</span></div>
+        <div class="ings"><span class="c-pro">鶏ささみ</span></div>
+        <div class="meta"><span>1個10g · <span class="old">12/1作成（9日前）</span></span><span class="qty">在庫 <b>2</b> 予定1 残1 <span class="stepper"><span class="pm">−</span><span class="pm">＋</span></span></span></div></div>
+      <div class="card"><div class="t"><b>人参玉ねぎじゃが</b><span class="kind k-home">手作りミックス</span></div>
+        <div class="ings"><span class="c-vit">人参</span><span class="c-vit">玉ねぎ</span><span class="c-carb">じゃがいも</span></div>
+        <div class="meta"><span>1個15g · 12/2作成（8日前）</span><span class="qty">在庫 <b>5</b> 予定2 残3 <span class="stepper"><span class="pm">−</span><span class="pm">＋</span></span></span></div></div>
+      <div class="card"><div class="t"><b>野菜リゾット（BF）</b><span class="kind k-com">市販品</span></div>
+        <div class="ings"><span class="c-carb">米</span><span class="c-vit">人参</span><span class="c-vit">かぼちゃ</span><span class="c-pro">鶏肉</span></div>
+        <div class="meta"><span>1袋80g · 購入 12/4</span><span class="qty">在庫 <b>3</b> 予定0 残3 <span class="stepper"><span class="pm">−</span><span class="pm">＋</span></span></span></div></div>
+      <div class="card"><div class="t"><b>固ゆで卵</b><span class="kind k-one">単品</span><span class="tag t-alg">卵</span></div>
+        <div class="ings"><span class="c-pro">卵</span></div>
+        <div class="meta"><span>1個 全卵1/3 · 12/5作成（5日前）</span><span class="qty">在庫 <b>3</b> 予定3 残0 <span class="stepper"><span class="pm">−</span><span class="pm">＋</span></span></span></div></div>
+      <div class="card" style="border-color:#e57368"><div class="t"><b>くるみパウダー</b><span class="kind k-com">市販品</span><span class="tag t-alg">ナッツ</span></div>
+        <div class="ings"><span class="c-pro">くるみ</span></div>
+        <div class="meta"><span>1回 耳かき1杯 · 購入 11/20</span><span class="qty">在庫 <b>1</b> 予定2 <span style="color:#d33">残−1</span></span></div></div>
+      <div class="card"><div class="t"><b>5倍がゆ</b><span class="kind k-one">単品</span></div>
+        <div class="ings"><span class="c-carb">米</span></div>
+        <div class="meta"><span>1個30g · 12/8作成（2日前）</span><span class="qty">在庫 <b>12</b> 予定6 残6</span></div></div>
+    </div>
+    <div class="tabbar"><div><b></b>献立</div><div class="on"><b></b>ストック</div><div><b></b>食材</div><div><b></b>設定</div></div>
+  </div>
+</div>
+
+<!-- ================= 07 ストック登録 ================= -->
+<div class="shot" id="s07">
+  <div class="caption">⑦ ストック登録・編集
+    <small>構成食材は食材マスタから選択（無ければその場で追加）。<br>栄養の色・アレルゲン・新食材かどうかは構成食材から自動で決まる。</small></div>
+  <div class="phone">
+    <div class="status"><span>9:41</span><span>5G ■■■</span></div>
+    <div class="appbar"><h1>ストック登録</h1><span class="btn-s">保存</span></div>
+    <div class="content form">
+      <div class="f"><label>名称 *</label><div class="in">人参玉ねぎじゃが</div></div>
+      <div class="f"><label>種類 *</label><div class="radio"><span>単品</span><span class="on">手作りミックス</span><span>市販品</span></div></div>
+      <div class="f"><label>構成食材 *（タップで追加）</label>
+        <div class="in" style="display:flex;gap:4px;flex-wrap:wrap"><span class="chip c-vit">人参 ×</span><span class="chip c-vit">玉ねぎ ×</span><span class="chip c-carb">じゃがいも ×</span><span style="color:#aaa;padding:4px">＋食材</span></div></div>
+      <div class="f"><label>主に使う枠</label><div class="radio"><span>主食</span><span>主菜</span><span class="on">副菜</span><span>デザート</span></div></div>
+      <div style="display:flex;gap:8px">
+        <div class="f" style="flex:1"><label>1個あたりの量</label><div class="in">15 g</div></div>
+        <div class="f" style="flex:1"><label>在庫数 *</label><div class="in">6 個</div></div>
+      </div>
+      <div class="f"><label>作成日（市販品は購入日）*</label><div class="in">2026/12/02（木）</div></div>
+      <div class="f"><label>段階（卵などの段階管理食材を含む場合）</label><div class="in" style="color:#aaa">— 対象なし —</div></div>
+      <div class="f"><label>メモ</label><div class="in" style="color:#aaa">例：だし入り</div></div>
+      <div class="sec">自動判定</div>
+      <div class="auto">栄養区分：<b>ビタミン・ミネラル ＋ 炭水化物</b>（緑×黄）<br>アレルゲン：なし<br>新食材：なし（全食材 既食）<br>単体NG：玉ねぎ（ミックスなので OK）</div>
+      <div class="btnrow"><div class="b-sec">削除</div><div class="b-pri">保存する</div></div>
+    </div>
+  </div>
+</div>
+
+<!-- ================= 08 食材マスタ ================= -->
+<div class="shot" id="s08">
+  <div class="caption">⑧ 食材マスタ
+    <small>食材ごとの栄養区分・鉄分・アレルゲン・状態（未食/様子見/既食/NG）・単体NG を管理。<br>
+    ぴよログの記録から既食食材をまとめて取り込める。</small></div>
+  <div class="phone">
+    <div class="status"><span>9:41</span><span>5G ■■■</span></div>
+    <div class="appbar"><h1>食材</h1><span class="btn-s">取込</span><span class="btn-s">＋</span></div>
+    <div class="content">
+      <div class="search">食材名で検索</div>
+      <div class="filters"><span class="on">すべて</span><span>未食</span><span>様子見</span><span>NG</span><span>単体NG</span><span>鉄分</span></div>
+      <div class="list">
+        <div class="it"><span class="sw c-carb"></span><span class="nm">米<small>既食 · 初回 9/10</small></span><span class="st">野菜外</span></div>
+        <div class="it"><span class="sw c-carb"></span><span class="nm">小麦（うどん・パン） <span class="tag t-alg">小麦</span><small>既食 · 初回 10/15 · 段階 3/5</small></span><span class="st">高</span></div>
+        <div class="it"><span class="sw c-pro"></span><span class="nm">卵 <span class="tag t-alg">卵</span><small>既食 · 初回 10/20 · 段階 4/6</small></span><span class="st">高</span></div>
+        <div class="it"><span class="sw c-pro"></span><span class="nm">しらす<small>既食 · 初回 10/8</small></span><span class="st">中</span></div>
+        <div class="it"><span class="sw c-pro"></span><span class="nm">きな粉 <span class="tag t-fe">Fe</span><span class="tag t-alg">大豆</span><small>既食 · 初回 11/12</small></span><span class="st">中</span></div>
+        <div class="it"><span class="sw c-vit"></span><span class="nm">ほうれん草 <span class="tag t-fe">Fe</span><small>既食 · 初回 9/24</small></span><span class="st">低</span></div>
+        <div class="it"><span class="sw c-vit"></span><span class="nm">玉ねぎ <span class="tag t-lock">単体NG</span><small>既食 · 初回 9/30</small></span><span class="st">低</span></div>
+        <div class="it"><span class="sw c-vit"></span><span class="nm">ブロッコリー <span class="tag t-new">未食</span><small>12/10 予定</small></span><span class="st">低</span></div>
+        <div class="it"><span class="sw c-pro"></span><span class="nm">かれい <span class="tag t-new">未食</span><small>未予定</small></span><span class="st">中</span></div>
+        <div class="it"><span class="sw c-pro"></span><span class="nm">くるみ <span class="tag t-alg">ナッツ</span><span class="tag" style="background:#f9a825">様子見</span><small>初回 12/5</small></span><span class="st">高</span></div>
+      </div>
+      <div style="font-size:10px;color:#888;margin-top:6px">右端＝新食材として入れるときのリスク（低＝野菜：木・土も可）</div>
+    </div>
+    <div class="tabbar"><div><b></b>献立</div><div><b></b>ストック</div><div class="on"><b></b>食材</div><div><b></b>設定</div></div>
+  </div>
+</div>
+
+<!-- ================= 09 食材詳細（段階管理） ================= -->
+<div class="shot" id="s09">
+  <div class="caption">⑨ 食材詳細（段階管理）
+    <small>卵・小麦・乳・ナッツなどは量を少しずつ増やす「段階」を管理。今の段階を一定回数クリアすると次段階を提案。</small></div>
+  <div class="phone">
+    <div class="status"><span>9:41</span><span>5G ■■■</span></div>
+    <div class="appbar"><h1>卵</h1><span class="btn-s">保存</span></div>
+    <div class="content form">
+      <div style="display:flex;gap:8px">
+        <div class="f" style="flex:1"><label>栄養区分</label><div class="in"><span class="chip c-pro">たんぱく質</span></div></div>
+        <div class="f" style="flex:1"><label>アレルゲン</label><div class="in">卵</div></div>
+      </div>
+      <div style="display:flex;gap:8px">
+        <div class="f" style="flex:1"><label>状態</label><div class="in">既食（初回 10/20）</div></div>
+        <div class="f" style="flex:1"><label>新食材リスク</label><div class="in">高</div></div>
+      </div>
+      <div class="f"><label>オプション</label><div class="radio"><span>鉄分あり</span><span>単体NG</span><span class="on">定期食材</span></div></div>
+      <div class="sec">段階（量のステップアップ）</div>
+      <ul class="steps">
+        <li class="done"><i>1</i>固ゆで卵黄 耳かき1杯<small>3回クリア</small></li>
+        <li class="done"><i>2</i>卵黄 小さじ1/2<small>3回クリア</small></li>
+        <li class="done"><i>3</i>卵黄 1個分<small>3回クリア</small></li>
+        <li class="cur"><i>4</i>全卵 1/3個<small>今の段階 2/3回</small></li>
+        <li><i>5</i>全卵 1/2個<small>9〜11か月目安</small></li>
+        <li><i>6</i>全卵 2/3個<small>1歳〜目安</small></li>
+      </ul>
+      <div class="f" style="margin-top:8px"><label>次の段階へ進む条件</label><div class="in">同じ段階を 3 回、反応なしで食べたら提案</div></div>
+      <div class="sec">履歴</div>
+      <div class="kv"><span>12/7（月）全卵1/3</span><span>食べた・問題なし</span></div>
+      <div class="kv"><span>12/4（金）全卵1/3</span><span>食べた・問題なし</span></div>
+      <div class="kv"><span>12/1（火）卵黄1個</span><span>食べた・問題なし</span></div>
+    </div>
+    <div class="tabbar"><div><b></b>献立</div><div><b></b>ストック</div><div class="on"><b></b>食材</div><div><b></b>設定</div></div>
+  </div>
+</div>
+
+<!-- ================= 10 設定 ================= -->
+<div class="shot" id="s10">
+  <div class="caption">⑩ 設定
+    <small>食事回数は「いつから何回食」を履歴で保持。離乳期に応じた1回量の目安、定期食材、新食材の曜日ルールを設定。</small></div>
+  <div class="phone">
+    <div class="status"><span>9:41</span><span>5G ■■■</span></div>
+    <div class="appbar"><h1>設定</h1></div>
+    <div class="content">
+      <div class="sec">食事回数（履歴）</div>
+      <div class="kv"><span>2026/09/10 〜</span><span>1回食</span></div>
+      <div class="kv"><span>2026/10/10 〜</span><span>2回食</span></div>
+      <div class="kv"><span>2026/12/07 〜</span><span><b>3回食</b></span></div>
+      <div style="font-size:11px;color:#ff7a33;margin:4px 0">＋ 切替を追加</div>
+      <div class="sec">離乳期（1回量の目安）</div>
+      <div class="kv"><span>現在の時期</span><span>後期（9〜11か月）</span></div>
+      <div class="kv"><span>穀類 / 野菜果物</span><span>全がゆ90g / 30〜40g</span></div>
+      <div class="kv"><span>たんぱく質</span><span>魚15g / 卵1/2 / 豆腐45g</span></div>
+      <div class="sec">定期食材（自動配置）</div>
+      <table class="tbl">
+        <tr><th>食材</th><th>頻度</th><th>間隔</th><th>枠</th></tr>
+        <tr><td>卵</td><td>週3回</td><td>2〜3日</td><td>主菜</td></tr>
+        <tr><td>小麦</td><td>週3回</td><td>2〜3日</td><td>主食</td></tr>
+        <tr><td>乳</td><td>週2回</td><td>3〜4日</td><td>主菜/デザ</td></tr>
+        <tr><td>大豆</td><td>週2回</td><td>3〜4日</td><td>主菜</td></tr>
+        <tr><td>ナッツ</td><td>週1回</td><td>7日</td><td>デザート</td></tr>
+      </table>
+      <div class="sec">新食材ルール</div>
+      <div class="dowgrid">
+        <div class="ok2">月<br>可</div><div class="ok2">火<br>可</div><div class="ok2">水<br>可</div><div class="veg">木<br>野菜</div><div class="ok2">金<br>可</div><div class="veg">土<br>野菜</div><div class="ng2">日<br>不可</div>
+      </div>
+      <div class="kv"><span>1日の新食材の上限</span><span>1品</span></div>
+      <div class="kv"><span>新食材を入れる回</span><span>1回目のみ（推奨）</span></div>
+      <div class="sec">接続</div>
+      <div class="kv"><span>データ</span><span>Googleスプレッドシート（接続中）</span></div>
+      <div class="kv"><span>利用者名</span><span>パパ</span></div>
+    </div>
+    <div class="tabbar"><div><b></b>献立</div><div><b></b>ストック</div><div><b></b>食材</div><div class="on"><b></b>設定</div></div>
+  </div>
+</div>
+
+<!-- ================= 11 初回接続 ================= -->
+<div class="shot" id="s11">
+  <div class="caption">⑪ 初回接続
+    <small>最初に1回だけ、Apps Script の URL と合言葉を入力（スマホに保存）。<br>夫婦それぞれのスマホで同じ URL・合言葉を入れれば同じデータを共有。</small></div>
+  <div class="phone" style="height:700px">
+    <div class="status"><span>9:41</span><span>5G ■■■</span></div>
+    <div class="content form" style="padding-top:60px">
+      <div style="text-align:center;font-size:22px;font-weight:bold;color:#ff7a33">もぐもぐスケジューラー</div>
+      <div style="text-align:center;font-size:12px;color:#888;margin:6px 0 30px">離乳食の献立づくりをサポート</div>
+      <div class="f"><label>Apps Script の URL</label><div class="in" style="font-size:11px">https://script.google.com/macros/s/AKfy…/exec</div></div>
+      <div class="f"><label>合言葉</label><div class="in">••••••••</div></div>
+      <div class="f"><label>あなたの名前（更新者として記録）</label><div class="radio"><span class="on">パパ</span><span>ママ</span><span>その他</span></div></div>
+      <div class="alerts"><div class="a-info">i URL と合言葉はこの端末にだけ保存され、GitHub には載りません</div></div>
+      <div class="btnrow"><div class="b-pri">接続テストして始める</div></div>
+    </div>
+  </div>
+</div>
+
+</body>
+</html>
