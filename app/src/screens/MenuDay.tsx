@@ -1,41 +1,60 @@
 import { useMemo, useState } from 'react';
 import { Dialog, Sheet, StockChip } from '../components/ui';
-import { addDays, labelMD, parseDate, today, weekDays, weekStart, DOW } from '../lib/dates';
+import { autoPlace, type AutoResult } from '../lib/auto';
+import { dayChecks, newIngredientsOn, worstLevel, type Alert, type Ctx } from '../lib/checks';
+import { addDays, labelMD, parseDate, shortMD, today, weekDays, weekStart, DOW } from '../lib/dates';
 import { newId } from '../lib/ids';
-import { amountLabel, ingredientMap, mealNutrition, mealsPerDay, menusOf, stockMap } from '../lib/model';
+import { amountLabel, isTrue, mealNutrition, mealsPerDay, menusOf, stockIngredients } from '../lib/model';
+import { stageSuggestions } from '../lib/record';
+import { parseStages } from '../lib/rules';
 import { store, useStore } from '../lib/store';
-import type { AllData, Menu, Slot } from '../lib/types';
+import type { Menu, Slot } from '../lib/types';
 import { SLOTS } from '../lib/types';
+import { useCtx } from '../lib/useCtx';
+import { EatenSheet } from './EatenSheet';
 import { SlotSheet } from './SlotSheet';
 
-export function dayMark(data: AllData, date: string): { mark: string; cls: string } {
-  const stocks = stockMap(data);
-  const ings = ingredientMap(data);
-  const n = mealsPerDay(data, date);
-  let any = false;
-  let warn = false;
-  for (let i = 1; i <= n; i++) {
-    const ms = menusOf(data, date, i);
-    if (ms.length) any = true;
-    const set = mealNutrition(ms, stocks, ings);
-    if (ms.length && set.size < 3) warn = true;
+const MARK: Record<string, { mark: string; cls: string }> = {
+  err: { mark: '×', cls: 'dot-err' },
+  warn: { mark: '!', cls: 'dot-warn' },
+  info: { mark: '○', cls: 'dot-ok' },
+};
+
+export function dayMark(ctx: Ctx, nfd: Map<string, string>, date: string): { mark: string; cls: string; alerts: Alert[] } {
+  if (!ctx.data.menus.some((m) => m.date === date)) return { mark: '', cls: '', alerts: [] };
+  const alerts = dayChecks(ctx, date, nfd);
+  const w = worstLevel(alerts);
+  return { ...(w ? MARK[w] : { mark: '○', cls: 'dot-ok' }), alerts };
+}
+
+/** 献立に表示する段階（短く） */
+export function stageLabel(ctx: Ctx, m: Menu): string {
+  if (m.stage_index === '') return '';
+  const s = ctx.stocks.get(m.stock_id);
+  if (!s) return '';
+  for (const i of stockIngredients(s, ctx.ings)) {
+    const st = parseStages(i.stages);
+    if (st.length) return st[Number(m.stage_index)] ?? '';
   }
-  if (!any) return { mark: '', cls: '' };
-  return warn ? { mark: '!', cls: 'dot-warn' } : { mark: '○', cls: 'dot-ok' };
+  return '';
 }
 
 export function MenuDay({ date, setDate }: { date: string; setDate: (d: string) => void }) {
-  const data = useStore((s) => s.data);
+  const { ctx, nfd } = useCtx();
+  const data = ctx.data;
   const [slotTarget, setSlotTarget] = useState<{ meal: number; slot: Slot } | null>(null);
   const [chipTarget, setChipTarget] = useState<Menu | null>(null);
+  const [eatTarget, setEatTarget] = useState<number | null>(null);
   const [countChange, setCountChange] = useState<number | null>(null);
+  const [auto, setAuto] = useState<AutoResult | null>(null);
 
-  const stocks = useMemo(() => stockMap(data), [data]);
-  const ings = useMemo(() => ingredientMap(data), [data]);
   const ws = weekStart(date);
   const days = weekDays(ws);
   const n = mealsPerDay(data, date);
   const t = today();
+  const alerts = useMemo(() => dayChecks(ctx, date, nfd), [ctx, nfd, date]);
+  const news = useMemo(() => newIngredientsOn(ctx, date, nfd), [ctx, nfd, date]);
+  const suggestions = useMemo(() => stageSuggestions(ctx), [ctx]);
 
   function go(d: string) {
     setDate(d);
@@ -45,28 +64,31 @@ export function MenuDay({ date, setDate }: { date: string; setDate: (d: string) 
   function applyCount(count: number) {
     const same = data.meal_counts.find((m) => m.start_date === date);
     store.upsert('meal_counts', {
-      id: same?.id ?? newId('mc'),
-      start_date: date,
-      meals_per_day: String(count),
-      note: same?.note ?? '',
-      updated_at: same?.updated_at ?? '',
-      updated_by: same?.updated_by ?? '',
+      id: same?.id ?? newId('mc'), start_date: date, meals_per_day: String(count), note: same?.note ?? '',
+      updated_at: same?.updated_at ?? '', updated_by: same?.updated_by ?? '',
     });
     setCountChange(null);
   }
 
-  const [y, m] = [parseDate(ws).getFullYear(), parseDate(ws).getMonth() + 1];
+  function applyAuto(r: AutoResult) {
+    r.removes.forEach((m) => store.remove('menus', m.id));
+    r.adds.forEach((m) => store.upsert('menus', m));
+    setAuto(null);
+    store.toast(`${r.adds.length}件を配置しました`);
+  }
+
+  const [y, mo] = [parseDate(ws).getFullYear(), parseDate(ws).getMonth() + 1];
 
   return (
     <div className="content">
       <div className="daynav">
         <button className="arrow" aria-label="前の週" onClick={() => go(addDays(date, -7))}>◀</button>
-        <b>{y}年{m}月 {labelMD(ws).replace(/（.）/, '')}〜</b>
+        <b>{y}年{mo}月 {shortMD(ws)}〜</b>
         <button className="arrow" aria-label="次の週" onClick={() => go(addDays(date, 7))}>▶</button>
       </div>
       <div className="weekstrip">
         {days.map((d) => {
-          const dm = dayMark(data, d);
+          const dm = dayMark(ctx, nfd, d);
           return (
             <button key={d} className={`${d === date ? 'sel' : ''} ${d === t ? 'today' : ''}`} onClick={() => go(d)}>
               {DOW[parseDate(d).getDay()]}
@@ -85,9 +107,24 @@ export function MenuDay({ date, setDate }: { date: string; setDate: (d: string) 
         </span>
       </div>
 
+      {suggestions.length > 0 && (
+        <div className="alerts" style={{ marginBottom: 8 }}>
+          {suggestions.map((s) => (
+            <div className="a-info" key={s.ing.id} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <span style={{ flex: 1 }}>「{s.ing.name}」は「{s.current}」を{s.done}回クリア。次は「{s.next}」に進めますか？</span>
+              <button className="btn btn-blue" style={{ padding: '4px 10px', fontSize: 12 }}
+                onClick={() => store.upsert('ingredients', { ...s.ing, stage_index: String((Number(s.ing.stage_index) || 0) + 1) })}>
+                進める
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+
       {Array.from({ length: n }, (_, i) => i + 1).map((meal) => {
         const ms = menusOf(data, date, meal);
-        const set = mealNutrition(ms, stocks, ings);
+        const set = mealNutrition(ms.filter((m) => m.eaten !== 'skipped'), ctx.stocks, ctx.ings);
+        const recorded = ms.length > 0 && ms.every((m) => m.eaten !== 'planned');
         return (
           <div className="meal" key={meal}>
             <div className="meal-h">
@@ -99,6 +136,11 @@ export function MenuDay({ date, setDate }: { date: string; setDate: (d: string) 
                   <span className={set.has('vitamin') ? 'j-ok' : 'j-ng'}>ビ{set.has('vitamin') ? '○' : '×'}</span>
                 </span>
               )}
+              {ms.length > 0 && date <= t && (
+                <button className={`eatbtn${recorded ? ' done' : ''}`} onClick={() => setEatTarget(meal)}>
+                  {recorded ? '記録済み' : '食べた？'}
+                </button>
+              )}
             </div>
             {SLOTS.map((s) => {
               const items = ms.filter((x) => x.slot === s.key);
@@ -108,9 +150,14 @@ export function MenuDay({ date, setDate }: { date: string; setDate: (d: string) 
                   <span className="chips">
                     {items.length === 0 && <span className="empty">未設定</span>}
                     {items.map((it) => {
-                      const st = stocks.get(it.stock_id);
+                      const st = ctx.stocks.get(it.stock_id);
                       if (!st) return <span key={it.id} className="chip" style={{ background: '#eee' }}>（削除されたストック）</span>;
-                      return <StockChip key={it.id} stock={st} ings={ings} qty={Number(it.qty) || 1} onClick={() => setChipTarget(it)} />;
+                      const isNew = stockIngredients(st, ctx.ings).some((i) => news.has(i.id));
+                      return (
+                        <StockChip key={it.id} stock={st} ings={ctx.ings} qty={Number(it.qty) || 1} isNew={isNew}
+                          stage={stageLabel(ctx, it)} auto={it.source === 'auto'} locked={isTrue(it.locked)} eaten={it.eaten}
+                          onClick={() => setChipTarget(it)} />
+                      );
                     })}
                   </span>
                   <button className="add" aria-label={`${meal}回目 ${s.label}に追加`} onClick={() => setSlotTarget({ meal, slot: s.key })}>+</button>
@@ -120,10 +167,33 @@ export function MenuDay({ date, setDate }: { date: string; setDate: (d: string) 
           </div>
         );
       })}
-      <p className="muted center">カードをタップすると量の変更・削除ができます</p>
+
+      {menusOf(data, date).length > 0 && (
+        <div className="daysum">
+          <h3>{shortMD(date)} の1日チェック</h3>
+          {alerts.length === 0 ? (
+            <div className="alerts"><div className="a-info">○ 問題ありません</div></div>
+          ) : (
+            <div className="alerts">
+              {alerts.map((a, i) => (
+                <div key={i} className={a.level === 'err' ? 'a-err' : a.level === 'warn' ? 'a-warn' : 'a-info'}>
+                  {a.level === 'err' ? '× ' : a.level === 'warn' ? '! ' : 'i '}{a.msg}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      <div className="btnrow" style={{ marginTop: 4 }}>
+        <button className="btn btn-blue" onClick={() => setAuto(autoPlace(data, ws, t))}>✨ 今週の定期食材を自動配置</button>
+      </div>
+      <p className="muted center" style={{ marginTop: 8 }}>カードをタップすると量の変更・固定・削除ができます</p>
 
       {slotTarget && <SlotSheet date={date} meal={slotTarget.meal} slot={slotTarget.slot} onClose={() => setSlotTarget(null)} />}
       {chipTarget && <ChipSheet menu={chipTarget} onClose={() => setChipTarget(null)} />}
+      {eatTarget && <EatenSheet date={date} meal={eatTarget} onClose={() => setEatTarget(null)} />}
+      {auto && <AutoDialog result={auto} ws={ws} onApply={() => applyAuto(auto)} onClose={() => setAuto(null)} />}
       {countChange && (
         <Dialog onClose={() => setCountChange(null)}>
           <h2>食事回数の変更</h2>
@@ -139,14 +209,57 @@ export function MenuDay({ date, setDate }: { date: string; setDate: (d: string) 
   );
 }
 
+function AutoDialog({ result, ws, onApply, onClose }: { result: AutoResult; ws: string; onApply: () => void; onClose: () => void }) {
+  return (
+    <Dialog onClose={onClose}>
+      <h2>自動配置（{shortMD(ws)}〜{shortMD(addDays(ws, 6))}）</h2>
+      <div style={{ maxHeight: '55dvh', overflowY: 'auto' }}>
+        <table className="tbl">
+          <thead><tr><th>食材</th><th>配置</th><th>メモ</th></tr></thead>
+          <tbody>
+            {result.reports.map((r) => (
+              <tr key={r.rule.allergen}>
+                <td><span className="tag t-alg">{r.rule.label}</span><br /><span className="muted">週{r.rule.per_week}回</span></td>
+                <td>
+                  {r.existing.length > 0 && <div className="muted">入力済み：{r.existing.map((d) => DOW[parseDate(d).getDay()]).join('・')}</div>}
+                  {r.placed.map((p) => (
+                    <div key={p.date}>{DOW[parseDate(p.date).getDay()]} {p.meal}回目 {p.slot}<br /><span className="muted">{p.stock}</span></div>
+                  ))}
+                  {r.placed.length === 0 && r.existing.length === 0 && <span className="muted">なし</span>}
+                </td>
+                <td>
+                  {r.shortfall > 0 && <span className="neg">あと{r.shortfall}回不足<br /></span>}
+                  <span className="muted">{r.notes.join(' / ')}</span>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {result.removes.length > 0 && <p className="muted" style={{ marginTop: 6 }}>※ 前回自動で入れた {result.removes.length} 件は置き直します（手入力・固定は残します）</p>}
+      <div className="btnrow">
+        <button className="btn btn-sec" onClick={onClose}>やめる</button>
+        <button className="btn btn-pri" disabled={result.adds.length === 0 && result.removes.length === 0} onClick={onApply}>
+          適用する（{result.adds.length}件）
+        </button>
+      </div>
+    </Dialog>
+  );
+}
+
 function ChipSheet({ menu, onClose }: { menu: Menu; onClose: () => void }) {
+  const { ctx } = useCtx();
   const data = useStore((s) => s.data);
   const stock = data.stocks.find((s) => s.id === menu.stock_id);
   const [qty, setQty] = useState(Number(menu.qty) || 1);
+  const [locked, setLocked] = useState(isTrue(menu.locked));
   const slotLabel = SLOTS.find((s) => s.key === menu.slot)?.label;
+  const stageIng = stock ? stockIngredients(stock, ctx.ings).find((i) => parseStages(i.stages).length) : undefined;
+  const stages = stageIng ? parseStages(stageIng.stages) : [];
+  const [stage, setStage] = useState(menu.stage_index);
 
   function save() {
-    store.upsert('menus', { ...menu, qty: String(qty) });
+    store.upsert('menus', { ...menu, qty: String(qty), locked: locked ? 'TRUE' : 'FALSE', stage_index: stage });
     onClose();
   }
   function del() {
@@ -157,9 +270,11 @@ function ChipSheet({ menu, onClose }: { menu: Menu; onClose: () => void }) {
   return (
     <Sheet onClose={onClose}>
       <h2>{labelMD(menu.date)} {menu.meal_no}回目・{slotLabel}</h2>
-      <p style={{ fontSize: 15, marginBottom: 10 }}>{stock?.name ?? '（削除されたストック）'}</p>
+      <p style={{ fontSize: 15, marginBottom: 10 }}>
+        {stock?.name ?? '（削除されたストック）'} {menu.source === 'auto' && <span className="tag t-auto">自動</span>}
+      </p>
       {stock && (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}>
           量
           <span className="stepper">
             <button onClick={() => setQty(Math.max(1, qty - 1))}>−</button>
@@ -168,6 +283,20 @@ function ChipSheet({ menu, onClose }: { menu: Menu; onClose: () => void }) {
           </span>
         </div>
       )}
+      {stages.length > 0 && (
+        <div className="form" style={{ marginBottom: 10 }}>
+          <label className="lb" htmlFor="stg">段階（{stageIng!.name}・今は「{stages[Number(stageIng!.stage_index) || 0]}」）</label>
+          <select id="stg" className="in" value={stage} onChange={(e) => setStage(e.target.value)}>
+            <option value="">指定なし</option>
+            {stages.map((s, i) => <option key={i} value={String(i)}>{i + 1}. {s}</option>)}
+          </select>
+        </div>
+      )}
+      <div className="radio">
+        <button className={locked ? 'on' : ''} onClick={() => setLocked(!locked)}>
+          {locked ? '固定中（自動配置で動かさない）' : '固定する（自動配置で動かさない）'}
+        </button>
+      </div>
       <div className="btnrow">
         <button className="btn btn-danger" onClick={del}>献立から外す</button>
         <button className="btn btn-pri" onClick={save}>OK</button>

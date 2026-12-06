@@ -9,6 +9,25 @@ import { store, useStore } from '../lib/store';
 import type { Nutrition, Slot } from '../lib/types';
 import { KIND_LABEL, SLOTS } from '../lib/types';
 import { useNav } from '../lib/nav';
+import { stageFor } from '../lib/auto';
+import { dayChecks, makeCtx, newFoodDates, type Alert } from '../lib/checks';
+import type { AllData, Menu } from '../lib/types';
+
+const SHORT: Record<string, string> = {
+  dup: '重複', new_day: '曜日NG', new_count: '新食材2品', ng: 'NG食材', solo: '単体NG', dislike: '苦手', new_meal: '新食材',
+};
+
+/** ストックを追加したときに新しく出るチェック結果 */
+function addedAlerts(data: AllData, date: string, meal: number, slot: Slot, stockId: string): Alert[] {
+  const trial: Menu = {
+    id: '__trial', date, meal_no: String(meal), slot, stock_id: stockId, qty: '1', stage_index: '', source: 'manual',
+    locked: 'FALSE', eaten: 'planned', reaction: '', note: '', updated_at: '', updated_by: '',
+  };
+  const c0 = makeCtx(data);
+  const c1 = makeCtx({ ...data, menus: [...data.menus, trial] });
+  const before = new Set(dayChecks(c0, date, newFoodDates(c0)).map((a) => a.msg));
+  return dayChecks(c1, date, newFoodDates(c1)).filter((a) => !before.has(a.msg) && !['stock', 'nutrition', 'iron'].includes(a.code));
+}
 
 export function SlotSheet({ date, meal, slot, onClose }: { date: string; meal: number; slot: Slot; onClose: () => void }) {
   const data = useStore((s) => s.data);
@@ -38,12 +57,23 @@ export function SlotSheet({ date, meal, slot, onClose }: { date: string; meal: n
   }, [data.stocks, ings, onlySlot, nut, q, slot]);
 
   const sel = data.stocks.find((s) => s.id === selected);
+  const hints = useMemo(() => {
+    const m = new Map<string, Alert[]>();
+    for (const s of list) m.set(s.id, addedAlerts(data, date, meal, slot, s.id));
+    return m;
+  }, [list, data, date, meal, slot]);
+  const nfd = useMemo(() => newFoodDates(makeCtx(data)), [data]);
+  const isNewFor = (stockId: string) => {
+    const st = data.stocks.find((x) => x.id === stockId);
+    if (!st) return false;
+    return stockIngredients(st, ings).some((i) => (i.status === 'untried' || !i.status) && (!nfd.get(i.id) || nfd.get(i.id)! >= date));
+  };
 
   function add() {
     if (!sel) return;
     store.upsert('menus', {
       id: newId('mnu'), date, meal_no: String(meal), slot, stock_id: sel.id, qty: String(qty),
-      stage_index: sel.stage_index, source: 'manual', locked: 'FALSE', eaten: 'planned',
+      stage_index: stageFor(sel, ings), source: 'manual', locked: 'FALSE', eaten: 'planned',
       reaction: '', note: '', updated_at: '', updated_by: '',
     });
     onClose();
@@ -81,13 +111,16 @@ export function SlotSheet({ date, meal, slot, onClose }: { date: string; meal: n
             >
               <NutritionSwatch nuts={stockNutritions(s, ings)} />
               <span className="nm">
-                {s.name} <Tags stock={s} ings={ings} />
+                {s.name} <Tags stock={s} ings={ings} isNew={isNewFor(s.id)} />
                 <small>{KIND_LABEL[s.kind] ?? s.kind} · {amountLabel(s)} · {mi.label}</small>
               </span>
               <span className="st">
                 {out ? '在庫切れ' : `在庫${stockQty}`}
                 {!out && <><br /><span className={remain < 0 ? 'neg' : ''}>残{remain}</span></>}
                 {mi.old && <><br /><span className="old">古い</span></>}
+                {(hints.get(s.id) ?? []).filter((a) => SHORT[a.code]).slice(0, 2).map((a) => (
+                  <span key={a.code}><br /><span className={a.level === 'err' ? 'neg' : 'old'}>{a.level === 'err' ? '×' : '!'}{SHORT[a.code]}</span></span>
+                ))}
               </span>
             </button>
           );
@@ -101,6 +134,17 @@ export function SlotSheet({ date, meal, slot, onClose }: { date: string; meal: n
             <span>{amountLabel(sel, qty)}</span>
             <button onClick={() => setQty(qty + 1)}>＋</button>
           </span>
+        </div>
+      )}
+      {sel && (
+        <div className="alerts">
+          {(hints.get(sel.id) ?? []).length === 0
+            ? <div className="a-info">i 追加しても新しい警告はありません</div>
+            : (hints.get(sel.id) ?? []).map((a, i) => (
+              <div key={i} className={a.level === 'err' ? 'a-err' : a.level === 'warn' ? 'a-warn' : 'a-info'}>
+                {a.level === 'err' ? '× ' : '! '}{a.msg}
+              </div>
+            ))}
         </div>
       )}
       <div className="btnrow">

@@ -4,6 +4,7 @@ import { today } from '../lib/dates';
 import { newId } from '../lib/ids';
 import { staleDays } from '../lib/model';
 import { store, useStore } from '../lib/store';
+import { RulesSettings } from './RulesSettings';
 
 export function Settings() {
   const data = useStore((s) => s.data);
@@ -63,6 +64,8 @@ export function Settings() {
         </span>
       </div>
 
+      <RulesSettings />
+
       <div className="sec">利用者</div>
       <div className="kv">
         <span>名前（更新者として記録）</span>
@@ -79,7 +82,7 @@ export function Settings() {
         <button className="btn btn-sec" onClick={() => store.reload(false)}>最新を読み込む</button>
         <button className="btn btn-danger" onClick={() => setConfirmOut(true)}>接続を解除</button>
       </div>
-      <p className="muted" style={{ marginTop: 16 }}>もぐもぐスケジューラー v0.1（Phase 1）</p>
+      <p className="muted" style={{ marginTop: 16 }}>もぐもぐスケジューラー v0.2（Phase 3）</p>
 
       {addOpen && (
         <Dialog onClose={() => setAddOpen(false)}>
