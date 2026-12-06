@@ -10,6 +10,8 @@ import { Settings } from './screens/Settings';
 import { Setup } from './screens/Setup';
 import { StockForm, StockList } from './screens/Stocks';
 
+let lastLoad = Date.now();
+
 const TABS: { key: Tab; label: string; icon: string }[] = [
   { key: 'menu', label: '献立', icon: '🍚' },
   { key: 'stocks', label: 'ストック', icon: '🧊' },
@@ -70,6 +72,28 @@ function Main() {
     return () => window.removeEventListener('beforeunload', warn);
   }, []);
 
+  // ホーム画面のアプリは閉じても裏で残るので、前面に戻ったときに最新を読み込む（未保存の変更があるときはしない）
+  useEffect(() => {
+    const onShow = () => {
+      if (document.visibilityState !== 'visible') return;
+      const st = store.getState();
+      if (!st.conn || st.loading || st.saving || Object.keys(st.pending).length) return;
+      if (Date.now() - lastLoad < 60_000) return;
+      lastLoad = Date.now();
+      void store.reload(false, date);
+    };
+    document.addEventListener('visibilitychange', onShow);
+    return () => document.removeEventListener('visibilitychange', onShow);
+  }, [date]);
+
+  async function refresh() {
+    const n = Object.keys(store.getState().pending).length;
+    if (n && !window.confirm(`未保存の変更が${n}件あります。\n最新を読み込んで、その上に自分の変更を残します。\n（同じ所をほかの人が直していたら、保存したときに自分の変更で上書きされます）`)) return;
+    lastLoad = Date.now();
+    await store.reload(false, date);
+    if (!store.getState().error) store.toast('最新の内容にしました');
+  }
+
   const tab = nav.tab === 'week' ? 'menu' : nav.tab;
   let title = 'もぐもぐ献立';
   let body;
@@ -108,7 +132,12 @@ function Main() {
     <div className="app">
       <div className="appbar">
         <h1>{title}{conn?.url === 'demo' && <span style={{ fontSize: 11, marginLeft: 6 }}>デモ</span>}</h1>
-        {loading && <span style={{ fontSize: 11 }}>更新中…</span>}
+        {!nav.edit && (
+          <button className="btn-s" aria-label="最新を読み込む" disabled={loading || saving} onClick={() => void refresh()}>
+            {loading ? '更新中…' : '↻ 更新'}
+          </button>
+        )}
+        {nav.edit && loading && <span style={{ fontSize: 11 }}>更新中…</span>}
         {right}
       </div>
       {error && (
