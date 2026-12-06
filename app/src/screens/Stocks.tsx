@@ -217,8 +217,12 @@ export function StockForm({ id, name }: { id: string; name?: string }) {
         </div>
       </div>
       <div className="f">
-        <label className="lb" htmlFor="smade">{f.kind === 'commercial' ? '購入日' : '作成日'} *</label>
-        <input id="smade" className="in" type="date" value={f.made_date} onChange={(e) => set('made_date', e.target.value)} />
+        <label className="lb" htmlFor="smade">{f.kind === 'commercial' ? '購入日' : '作成日'}</label>
+        <div style={{ display: 'flex', gap: 6 }}>
+          <input id="smade" className="in" type="date" style={{ flex: 1 }} value={f.made_date} onChange={(e) => set('made_date', e.target.value)} />
+          {f.made_date && <button type="button" className="btn btn-sec" style={{ padding: '4px 10px' }} onClick={() => set('made_date', '')}>まだ作ってない</button>}
+        </div>
+        {!f.made_date && <div className="muted" style={{ marginTop: 3 }}>未作成（空のままでOK。作るものリストの「作った」を押すと今日の日付が入ります）</div>}
       </div>
       <div className="f">
         <label className="lb" htmlFor="snote">メモ</label>
@@ -267,7 +271,7 @@ function pillStyle(i: Ingredient) {
   return { background: c[i.nutrition] ?? '#eee', border: '1px solid rgba(0,0,0,.08)' };
 }
 
-function IngredientPicker({ selected, onChange, onClose }: { selected: string; onChange: (v: string) => void; onClose: () => void }) {
+export function IngredientPicker({ selected, onChange, onClose }: { selected: string; onChange: (v: string) => void; onClose: () => void }) {
   const data = useStore((s) => s.data);
   const [q, setQ] = useState('');
   const ids = selected ? selected.split(',') : [];

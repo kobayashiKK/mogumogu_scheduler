@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
-import { Dialog } from './components/ui';
+import { useEffect, useRef, useState } from 'react';
+import { Dialog, Sheet } from './components/ui';
+import { describePending, SHEET_JA } from './lib/pending';
 import { today } from './lib/dates';
 import { useNav, type Tab } from './lib/nav';
 import { store, useStore } from './lib/store';
@@ -63,6 +64,10 @@ function Main() {
   const toast = useStore((s) => s.toast);
   const conn = useStore((s) => s.conn);
   const pendingCount = Object.keys(pending).length;
+  const data = useStore((s) => s.data);
+  const [showPending, setShowPending] = useState(false);
+  const swipeY = useRef<number | null>(null);
+  const swiped = useRef(false);
 
   useEffect(() => {
     const warn = (e: BeforeUnloadEvent) => {
@@ -149,10 +154,49 @@ function Main() {
 
       {!nav.edit && pendingCount > 0 && (
         <div className="fab">
-          <button className="btn btn-pri" style={{ flex: 1 }} disabled={saving || pendingCount === 0} onClick={() => store.save()}>
+          <button className="fab-handle" aria-label="保存する内容を見る" onClick={() => setShowPending(true)}>︿ 明細</button>
+          <button
+            className="btn btn-pri" style={{ flex: 1 }} disabled={saving || pendingCount === 0}
+            onTouchStart={(e) => { swipeY.current = e.touches[0].clientY; swiped.current = false; }}
+            onTouchEnd={(e) => {
+              const y0 = swipeY.current;
+              swipeY.current = null;
+              // 上にスワイプしたら明細を出す（保存はしない）
+              if (y0 != null && y0 - e.changedTouches[0].clientY > 30) {
+                swiped.current = true;
+                setShowPending(true);
+              }
+            }}
+            onClick={() => {
+              // スワイプの直後に来るクリックでは保存しない
+              if (swiped.current) { swiped.current = false; return; }
+              void store.save();
+            }}
+          >
             {saving ? '保存中…' : <>スプレッドシートに保存<span className="badge">{pendingCount}</span></>}
           </button>
         </div>
+      )}
+
+      {showPending && pendingCount > 0 && (
+        <Sheet onClose={() => setShowPending(false)}>
+          <h2>保存する内容（{pendingCount}件）</h2>
+          <div className="pending-list">
+            {describePending(pending, data).map((l, i, arr) => (
+              <div key={i}>
+                {(i === 0 || arr[i - 1].sheet !== l.sheet) && <div className="sec">{SHEET_JA[l.sheet]}</div>}
+                <div className="pl">
+                  <span className={`op op-${l.op}`}>{l.op}</span>
+                  <span>{l.text}</span>
+                </div>
+              </div>
+            ))}
+          </div>
+          <div className="btnrow">
+            <button className="btn btn-sec" onClick={() => setShowPending(false)}>閉じる</button>
+            <button className="btn btn-pri" disabled={saving} onClick={() => { setShowPending(false); void store.save(); }}>保存する</button>
+          </div>
+        </Sheet>
       )}
 
       <nav className="tabbar">

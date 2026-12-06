@@ -9,6 +9,7 @@ import { store, useStore } from '../lib/store';
 import type { Nutrition, Slot, Stock } from '../lib/types';
 import { KIND_LABEL, SLOTS } from '../lib/types';
 import { useNav } from '../lib/nav';
+import { IngredientPicker } from './Stocks';
 import { stageFor } from '../lib/auto';
 import { dayChecks, makeCtx, newFoodDates, type Alert } from '../lib/checks';
 import type { AllData, Menu } from '../lib/types';
@@ -89,6 +90,8 @@ export function SlotSheet({ date, meal, slot, onClose }: { date: string; meal: n
 
   // 作る予定のストック：検索した名前に含まれる食材を候補に出す（名前に食材名がまるごと入っていれば最初から選択）
   const [pickOverride, setPickOverride] = useState<Record<string, boolean>>({});
+  const [extraIds, setExtraIds] = useState<string[]>([]);
+  const [picker, setPicker] = useState(false);
   const draftCands = useMemo(() => {
     const name = q.trim();
     if (!name) return [];
@@ -97,7 +100,16 @@ export function SlotSheet({ date, meal, slot, onClose }: { date: string; meal: n
       .sort((a, b) => b.name.length - a.name.length)
       .slice(0, 8);
   }, [ings, q]);
-  const draftPicked = draftCands.filter((i) => pickOverride[i.id] ?? q.trim().includes(i.name));
+  const draftPicked = [
+    ...draftCands.filter((i) => pickOverride[i.id] ?? q.trim().includes(i.name)),
+    ...extraIds.filter((id) => !draftCands.some((c) => c.id === id)).map((id) => ings.get(id)).filter((i) => !!i),
+  ];
+  /** 食材ピッカーで選び直した結果を、候補の選択と追加分に振り分ける */
+  function setDraftIds(v: string) {
+    const ids = v ? v.split(',') : [];
+    setPickOverride(Object.fromEntries(draftCands.map((c) => [c.id, ids.includes(c.id)])));
+    setExtraIds(ids.filter((id) => !draftCands.some((c) => c.id === id)));
+  }
   const draftStock: Stock = {
     id: '__draft', name: q.trim(), kind: 'homemade', ingredient_ids: draftPicked.map((i) => i.id).join(','), slots: slot,
     amount: '', unit: 'g', quantity: '0', made_date: '', stage_index: '', active: 'TRUE', note: '', updated_at: '', updated_by: '',
@@ -158,21 +170,21 @@ export function SlotSheet({ date, meal, slot, onClose }: { date: string; meal: n
         {list.length === 0 && <p className="muted center" style={{ padding: 16 }}>該当するストックがありません</p>}
         {q.trim() && !data.stocks.some((s) => s.name === q.trim()) && (
           <div className="draft-add">
-            {draftCands.length > 0 && (
-              <>
-                <small className="muted">使う食材（タップで選択）</small>
-                <div className="ings">
-                  {draftCands.map((i) => {
-                    const on = draftPicked.includes(i);
-                    return (
-                      <button key={i.id} className={`pick${on ? ' on' : ''}`} onClick={() => setPickOverride({ ...pickOverride, [i.id]: !on })}>
-                        {on ? '✓ ' : ''}<IngredientPill ing={i} />
-                      </button>
-                    );
-                  })}
-                </div>
-              </>
-            )}
+            <small className="muted">使う食材（タップで選択）</small>
+            <div className="ings">
+              {[...draftCands, ...draftPicked.filter((i) => !draftCands.includes(i))].map((i) => {
+                const on = draftPicked.includes(i);
+                const toggle = () => (draftCands.includes(i)
+                  ? setPickOverride({ ...pickOverride, [i.id]: !on })
+                  : setExtraIds(extraIds.filter((x) => x !== i.id)));
+                return (
+                  <button key={i.id} className={`pick${on ? ' on' : ''}`} onClick={toggle}>
+                    {on ? '✓ ' : ''}<IngredientPill ing={i} />
+                  </button>
+                );
+              })}
+              <button className="pick add" onClick={() => setPicker(true)}>＋ほかの食材・新しい食材</button>
+            </div>
             <button className="draft-btn" onClick={addDraft}>
               ＋「{q.trim()}」を{draftPicked.length ? <b>作る予定</b> : <b>仮ストック</b>}で入れる
               {' '}<Tags stock={draftStock} ings={ings} isNew={draftStock.ingredient_ids ? isNewFor(draftStock) : false} />
@@ -246,6 +258,9 @@ export function SlotSheet({ date, meal, slot, onClose }: { date: string; meal: n
           <button className="btn btn-pri" disabled={!sel} onClick={add}>追加する</button>
         </div>
       </div>
+      {picker && (
+        <IngredientPicker selected={draftPicked.map((i) => i.id).join(',')} onChange={setDraftIds} onClose={() => setPicker(false)} />
+      )}
     </Sheet>
   );
 }

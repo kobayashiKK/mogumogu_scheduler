@@ -68,6 +68,14 @@ input, select, textarea { font: inherit; font-size: 16px; color: #333; }
 /* ボタン */
 .fab { position: fixed; bottom: calc(58px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); width: 100%; max-width: 480px; padding: 8px 12px; display: flex; gap: 8px; pointer-events: none; z-index: 9; }
 .fab button { pointer-events: auto; }
+.fab { flex-direction: column; align-items: center; gap: 2px; }
+.fab .btn { width: 100%; }
+.fab-handle { background: rgba(255,255,255,.92); color: #c05a1d; border: 1px solid #ffc9a6; border-radius: 10px 10px 0 0; font-size: 11px; padding: 1px 14px; margin-bottom: -2px; }
+.pending-list { max-height: 55dvh; overflow-y: auto; }
+.pending-list .sec { margin-top: 6px; }
+.pl { display: flex; gap: 8px; align-items: baseline; padding: 6px 2px; border-bottom: 1px solid #f2f2f2; font-size: 13px; }
+.pl .op { flex: none; font-size: 11px; border-radius: 5px; padding: 0 6px; color: #fff; }
+.op-追加 { background: #4caf50; } .op-変更 { background: #ff9f68; } .op-削除 { background: #e57368; }
 .btn { display: inline-block; text-align: center; border-radius: 22px; padding: 11px 0; font-weight: bold; font-size: 14px; }
 .btn-pri { background: #ff7a33; color: #fff; box-shadow: 0 2px 6px rgba(255,122,51,.35); }
 .btn-pri:disabled { background: #ccc; box-shadow: none; }
@@ -83,6 +91,7 @@ input, select, textarea { font: inherit; font-size: 16px; color: #333; }
 .draft-add .draft-btn { display: block; width: 100%; text-align: left; padding: 6px 2px; font-size: 13px; }
 .draft-add .pick { border-radius: 8px; padding: 1px; border: 2px solid transparent; opacity: .55; }
 .draft-add .pick.on { border-color: #ff9f68; opacity: 1; }
+.draft-add .pick.add { opacity: 1; font-size: 11px; border: 1px dashed #bbb; padding: 1px 8px; background: #fff; }
 .badge { display: inline-block; min-width: 18px; padding: 0 5px; border-radius: 9px; background: #fff; color: #ff7a33; font-size: 11px; margin-left: 6px; line-height: 18px; }
 
 /* シート・ダイアログ */
