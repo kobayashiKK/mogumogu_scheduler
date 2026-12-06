@@ -8,7 +8,8 @@ export interface PeriodicRule {
   min_gap: number;
   max_gap: number;
   slots: Slot[];
-  meal_no: number | null;
+  /** 入れる回（複数可）。空なら指定なし */
+  meals: number[];
   enabled: boolean;
   rotate?: boolean;
 }
@@ -23,11 +24,11 @@ export interface NewFoodRules {
 }
 
 export const DEFAULT_PERIODIC: PeriodicRule[] = [
-  { allergen: 'egg', label: '卵', per_week: 3, min_gap: 2, max_gap: 3, slots: ['main'], meal_no: 1, enabled: true },
-  { allergen: 'wheat', label: '小麦', per_week: 3, min_gap: 2, max_gap: 3, slots: ['staple'], meal_no: null, enabled: true },
-  { allergen: 'milk', label: '乳', per_week: 2, min_gap: 3, max_gap: 4, slots: ['main', 'dessert'], meal_no: null, enabled: true },
-  { allergen: 'soy', label: '大豆', per_week: 2, min_gap: 3, max_gap: 4, slots: ['main'], meal_no: null, enabled: true },
-  { allergen: 'nuts', label: 'ナッツ', per_week: 1, min_gap: 6, max_gap: 7, slots: ['dessert', 'side'], meal_no: 1, enabled: true, rotate: true },
+  { allergen: 'egg', label: '卵', per_week: 3, min_gap: 2, max_gap: 3, slots: ['main'], meals: [1], enabled: true },
+  { allergen: 'wheat', label: '小麦', per_week: 3, min_gap: 2, max_gap: 3, slots: ['staple'], meals: [], enabled: true },
+  { allergen: 'milk', label: '乳', per_week: 2, min_gap: 3, max_gap: 4, slots: ['main', 'dessert'], meals: [], enabled: true },
+  { allergen: 'soy', label: '大豆', per_week: 2, min_gap: 3, max_gap: 4, slots: ['main'], meals: [], enabled: true },
+  { allergen: 'nuts', label: 'ナッツ', per_week: 1, min_gap: 6, max_gap: 7, slots: ['dessert', 'side'], meals: [1], enabled: true, rotate: true },
 ];
 
 export const DEFAULT_NEW_FOOD: NewFoodRules = {
@@ -47,15 +48,18 @@ function json<T>(data: AllData, key: string): T | null {
 }
 
 export function periodicRules(data: AllData): PeriodicRule[] {
-  const r = json<PeriodicRule[]>(data, 'periodic_rules');
+  // 以前の形式（meal_no: 1つだけ）も読めるようにする
+  const r = json<(PeriodicRule & { meal_no?: number | string | null })[]>(data, 'periodic_rules');
   if (!Array.isArray(r)) return DEFAULT_PERIODIC;
-  return r.map((x) => ({
+  return r.map(({ meal_no, ...x }) => ({
     ...x,
     per_week: Number(x.per_week) || 0,
     min_gap: Math.max(1, Number(x.min_gap) || 1),
     max_gap: Math.max(1, Number(x.max_gap) || 7),
     slots: (x.slots?.length ? x.slots : ['main']) as Slot[],
-    meal_no: x.meal_no ? Number(x.meal_no) : null,
+    meals: Array.isArray(x.meals)
+      ? [...new Set(x.meals.map(Number).filter((n) => n > 0))].sort()
+      : meal_no ? [Number(meal_no)] : [],
     enabled: x.enabled !== false,
   }));
 }

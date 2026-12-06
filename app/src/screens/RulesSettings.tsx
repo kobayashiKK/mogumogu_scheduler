@@ -1,4 +1,3 @@
-import { Radio } from '../components/ui';
 import { newFoodRules, periodicRules, stageAdvanceCount, WEEKDAY_KEYS, type DayRule, type NewFoodRules, type PeriodicRule } from '../lib/rules';
 import { store, useStore } from '../lib/store';
 import type { Slot } from '../lib/types';
@@ -60,9 +59,17 @@ export function RulesSettings() {
                 }}>{s.label}</button>
             ))}
           </div>
-          <div style={{ fontSize: 12, color: '#888', margin: '6px 0 3px' }}>入れる回</div>
-          <Radio value={String(r.meal_no ?? '')} onChange={(v) => setRule(i, { meal_no: v ? Number(v) : null })}
-            options={[{ value: '', label: '指定なし' }, { value: '1', label: '1回目' }, { value: '2', label: '2回目' }, { value: '3', label: '3回目' }]} />
+          <div style={{ fontSize: 12, color: '#888', margin: '6px 0 3px' }}>入れる回（複数選べます）</div>
+          <div className="radio">
+            <button className={r.meals.length === 0 ? 'on' : ''} onClick={() => setRule(i, { meals: [] })}>指定なし</button>
+            {[1, 2, 3].map((m) => (
+              <button key={m} className={r.meals.includes(m) ? 'on' : ''}
+                onClick={() => {
+                  const next = r.meals.includes(m) ? r.meals.filter((x) => x !== m) : [...r.meals, m].sort();
+                  setRule(i, { meals: next });
+                }}>{m}回目</button>
+            ))}
+          </div>
         </div>
       ))}
 

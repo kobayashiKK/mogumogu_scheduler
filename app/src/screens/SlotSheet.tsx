@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { NutritionSwatch, Sheet, Tags } from '../components/ui';
+import { IngredientPill, NutritionSwatch, Sheet, Tags } from '../components/ui';
 import { labelMD } from '../lib/dates';
 import { newId } from '../lib/ids';
 import {
@@ -19,6 +19,18 @@ const rank = (s: Stock) => (!isActive(s) ? 2 : (Number(s.quantity) || 0) <= 0 ? 
 const SHORT: Record<string, string> = {
   dup: '重複', new_day: '曜日NG', new_count: '新食材2品', ng: 'NG食材', solo: '単体NG', dislike: '苦手', new_meal: '新食材',
 };
+
+/** 2つの文字列に共通する一番長い部分の文字数（「ささみ煮」と「鶏ささみ」→ 3） */
+function commonLen(a: string, b: string): number {
+  let best = 0;
+  for (let i = 0; i < a.length; i++) {
+    for (let j = i + best + 1; j <= a.length; j++) {
+      if (b.includes(a.slice(i, j))) best = j - i;
+      else break;
+    }
+  }
+  return best;
+}
 
 /** ストックを追加したときに新しく出るチェック結果 */
 function addedAlerts(data: AllData, date: string, meal: number, slot: Slot, stockId: string): Alert[] {
@@ -69,27 +81,47 @@ export function SlotSheet({ date, meal, slot, onClose }: { date: string; meal: n
     return m;
   }, [list, data, date, meal, slot]);
   const nfd = useMemo(() => newFoodDates(makeCtx(data)), [data]);
-  const isNewFor = (stockId: string) => {
-    const st = data.stocks.find((x) => x.id === stockId);
+  const isNewFor = (stockOrId: string | Stock) => {
+    const st = typeof stockOrId === 'string' ? data.stocks.find((x) => x.id === stockOrId) : stockOrId;
     if (!st) return false;
     return stockIngredients(st, ings).some((i) => (i.status === 'untried' || !i.status) && (!nfd.get(i.id) || nfd.get(i.id)! >= date));
   };
 
-  /** 名前だけの仮ストックを作って、そのまま予定に入れる（在庫0＝作るものリストに出る） */
+  // 作る予定のストック：検索した名前に含まれる食材を候補に出す（名前に食材名がまるごと入っていれば最初から選択）
+  const [pickOverride, setPickOverride] = useState<Record<string, boolean>>({});
+  const draftCands = useMemo(() => {
+    const name = q.trim();
+    if (!name) return [];
+    return [...ings.values()]
+      .filter((i) => i.name && (name.includes(i.name) || i.name.includes(name) || commonLen(name, i.name) >= 3))
+      .sort((a, b) => b.name.length - a.name.length)
+      .slice(0, 8);
+  }, [ings, q]);
+  const draftPicked = draftCands.filter((i) => pickOverride[i.id] ?? q.trim().includes(i.name));
+  const draftStock: Stock = {
+    id: '__draft', name: q.trim(), kind: 'homemade', ingredient_ids: draftPicked.map((i) => i.id).join(','), slots: slot,
+    amount: '', unit: 'g', quantity: '0', made_date: '', stage_index: '', active: 'TRUE', note: '', updated_at: '', updated_by: '',
+  };
+  const draftAlerts = useMemo(
+    () => (draftStock.ingredient_ids ? addedAlerts({ ...data, stocks: [...data.stocks, draftStock] }, date, meal, slot, '__draft') : []),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [data, date, meal, slot, draftStock.ingredient_ids],
+  );
+
+  /** 作る予定のストックを作って、そのまま予定に入れる（在庫0＝作るものリストに出る）。食材なしなら仮ストック */
   function addDraft() {
     const name = q.trim();
     if (!name) return;
-    const stock: Stock = {
-      id: newId('stk'), name, kind: 'homemade', ingredient_ids: '', slots: slot, amount: '', unit: 'g', quantity: '0',
-      made_date: '', stage_index: '', active: 'TRUE', note: '', updated_at: '', updated_by: '',
-    };
+    const stock: Stock = { ...draftStock, id: newId('stk'), name };
     store.upsert('stocks', stock);
     store.upsert('menus', {
       id: newId('mnu'), date, meal_no: String(meal), slot, stock_id: stock.id, qty: '1',
-      stage_index: '', source: 'manual', locked: 'FALSE', eaten: 'planned',
+      stage_index: stageFor(stock, ings), source: 'manual', locked: 'FALSE', eaten: 'planned',
       reaction: '', note: '', updated_at: '', updated_by: '',
     });
-    store.toast(`仮ストック「${name}」を入れました。あとでストック画面から食材を登録してください`);
+    store.toast(stock.ingredient_ids
+      ? `「${name}」を作る予定で入れました（作るものリストに出ます）`
+      : `仮ストック「${name}」を入れました。あとでストック画面から食材を登録してください`);
     onClose();
   }
 
@@ -125,10 +157,33 @@ export function SlotSheet({ date, meal, slot, onClose }: { date: string; meal: n
       <div className="list">
         {list.length === 0 && <p className="muted center" style={{ padding: 16 }}>該当するストックがありません</p>}
         {q.trim() && !data.stocks.some((s) => s.name === q.trim()) && (
-          <button className="draft-add" onClick={addDraft}>
-            ＋「{q.trim()}」を<b>仮ストック</b>で入れる
-            <br /><small className="muted">名前だけ先に決めて予定に入れ、食材はあとで登録します</small>
-          </button>
+          <div className="draft-add">
+            {draftCands.length > 0 && (
+              <>
+                <small className="muted">使う食材（タップで選択）</small>
+                <div className="ings">
+                  {draftCands.map((i) => {
+                    const on = draftPicked.includes(i);
+                    return (
+                      <button key={i.id} className={`pick${on ? ' on' : ''}`} onClick={() => setPickOverride({ ...pickOverride, [i.id]: !on })}>
+                        {on ? '✓ ' : ''}<IngredientPill ing={i} />
+                      </button>
+                    );
+                  })}
+                </div>
+              </>
+            )}
+            <button className="draft-btn" onClick={addDraft}>
+              ＋「{q.trim()}」を{draftPicked.length ? <b>作る予定</b> : <b>仮ストック</b>}で入れる
+              {' '}<Tags stock={draftStock} ings={ings} isNew={draftStock.ingredient_ids ? isNewFor(draftStock) : false} />
+              <br /><small className="muted">
+                {draftPicked.length ? '在庫0で予定に入り、作るものリストに出ます' : '名前だけ先に決めて予定に入れ、食材はあとで登録します'}
+              </small>
+            </button>
+            {draftAlerts.filter((a) => a.level !== 'info').map((a, k) => (
+              <div key={k} className={a.level === 'err' ? 'a-err' : 'a-warn'} style={{ marginTop: 4 }}>{a.level === 'err' ? '× ' : '! '}{a.msg}</div>
+            ))}
+          </div>
         )}
         {list.map((s) => {
           const stockQty = Number(s.quantity) || 0;

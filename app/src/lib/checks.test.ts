@@ -115,6 +115,15 @@ describe('autoPlace', () => {
     expect(r.adds.every((m) => m.meal_no === '1' && m.slot === 'main' && m.source === 'auto' && m.stage_index === '0')).toBe(true);
     expect(r.reports[0].shortfall).toBe(0);
   });
+  it('入れる回を複数選べる（1回目が埋まっていれば2回目に置く）', () => {
+    const d = fixture([menu('2026-12-07', 1, 'main', 's_tofu')], {
+      settings: [{ key: 'periodic_rules', value: JSON.stringify([
+        { allergen: 'egg', label: '卵', per_week: 1, min_gap: 2, max_gap: 3, slots: ['main'], meals: [1, 2], enabled: true },
+      ]), note: '', updated_at: '', updated_by: '' }],
+    });
+    const r = autoPlace(d, '2026-12-07', '2026-12-07');
+    expect(r.adds.map((m) => `${m.date}:${m.meal_no}`)).toEqual(['2026-12-07:2']);
+  });
   it('手入力済みの日はそのまま、自動分は置き直す、在庫不足を報告', () => {
     const d = fixture(
       [menu('2026-12-08', 1, 'main', 's_yolk'), menu('2026-12-10', 1, 'main', 's_yolk', { source: 'auto' })],

@@ -107,7 +107,8 @@ export function autoPlace(data: AllData, weekStart: string, todayStr: string): A
       cursor = addDays(cursor, 1);
       if (taken.some((t) => Math.abs(diffDays(t, d)) < rule.min_gap)) continue;
       const n = mealsPerDay(data, d);
-      const meals = rule.meal_no && rule.meal_no <= n ? [rule.meal_no] : Array.from({ length: n }, (_, i) => i + 1);
+      const fit = rule.meals.filter((m) => m <= n);
+      const meals = fit.length ? fit : Array.from({ length: n }, (_, i) => i + 1);
       let placed: Menu | null = null;
       outer: for (const c of candidates) {
         if ((remain.get(c.s.id) ?? 0) <= 0) continue;
