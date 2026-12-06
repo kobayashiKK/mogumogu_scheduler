@@ -166,7 +166,7 @@ export function StockForm({ id }: { id: string }) {
         <div className="f">
           <label className="lb" htmlFor="sunit">単位</label>
           <select id="sunit" className="in" value={f.unit} onChange={(e) => set('unit', e.target.value)}>
-            {['g', 'ml', '個', '小さじ', '耳かき'].map((u) => <option key={u}>{u}</option>)}
+            {['g', 'ml', '個', '小さじ', '大さじ', '耳かき'].map((u) => <option key={u}>{u}</option>)}
           </select>
         </div>
         <div className="f">

@@ -112,5 +112,6 @@ export function amountLabel(stock: Stock, qty = 1): string {
   if (!a) return `${qty}個`;
   const unit = stock.unit || 'g';
   if (unit === '個') return `${a * qty}個`;
+  if (['小さじ', '大さじ', '耳かき'].includes(unit)) return `${qty}個·${unit}${Math.round(a * qty * 10) / 10}`;
   return `${qty}個·${Math.round(a * qty * 10) / 10}${unit}`;
 }

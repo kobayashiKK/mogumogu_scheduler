@@ -34,7 +34,7 @@ const SHEETS = {
               'made_date', 'stage_index', 'active', 'note', 'updated_at', 'updated_by'],
     enums: {
       kind: ['single', 'homemade', 'commercial'],
-      unit: ['g', 'ml', '個', '小さじ', '耳かき'],
+      unit: ['g', 'ml', '個', '小さじ', '大さじ', '耳かき'],
       active: ['TRUE', 'FALSE'],
     },
   },
