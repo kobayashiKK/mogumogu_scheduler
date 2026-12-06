@@ -62,7 +62,7 @@ export function MenuDay({ date, setDate }: { date: string; setDate: (d: string) 
   }
 
   /** 週の移動：▶は翌週の月曜、◀は前週の日曜を選ぶ（月曜で◀なら前日、日曜で▶なら翌日） */
-  // 横スワイプで日を移動：左スワイプ（指を左へ）→前日、右スワイプ（指を右へ）→翌日
+  // 横スワイプで日を移動：左スワイプ（指を左へ）→翌日、右スワイプ（指を右へ）→前日
   const touch = useRef<{ x: number; y: number; t: number } | null>(null);
   function onTouchStart(e: React.TouchEvent) {
     const p = e.touches[0];
@@ -83,7 +83,7 @@ export function MenuDay({ date, setDate }: { date: string; setDate: (d: string) 
     const dx = p.clientX - s0.x;
     const dy = p.clientY - s0.y;
     if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.5 || Date.now() - s0.t > 800) return;
-    go(addDays(date, dx < 0 ? -1 : 1));
+    go(addDays(date, dx < 0 ? 1 : -1));
   }
 
   function goWeek(delta: number) {
