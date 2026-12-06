@@ -384,11 +384,13 @@ function save_(changes, user) {
       row.updated_by = user;
       const arr = t.headers.map(function (h) { return row[h] === undefined || row[h] === null ? '' : String(row[h]); });
       const rowNo = t.index[String(row[keyName])];
+      // 書式なしテキストにしてから書き込む（日付・数値の自動変換を防ぐ）
       if (rowNo) {
-        t.sh.getRange(rowNo, 1, 1, arr.length).setValues([arr]);
+        t.sh.getRange(rowNo, 1, 1, arr.length).setNumberFormat('@').setValues([arr]);
       } else {
-        t.sh.appendRow(arr);
-        t.index[String(row[keyName])] = t.sh.getLastRow();
+        const newRow = t.sh.getLastRow() + 1;
+        t.sh.getRange(newRow, 1, 1, arr.length).setNumberFormat('@').setValues([arr]);
+        t.index[String(row[keyName])] = newRow;
       }
       saved.push({ sheet: c.sheet, row: row });
     });
@@ -405,13 +407,21 @@ function save_(changes, user) {
 // ───────────────────────── ヘルパー ─────────────────────────
 function readSheet_(key) {
   const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SHEETS[key].title);
-  const values = sh.getDataRange().getDisplayValues();
-  const headers = values.shift();
+  const values = sh.getDataRange().getValues();
+  const headers = values.shift().map(String);
   return values.filter(function (r) { return r.join('') !== ''; }).map(function (r) {
     const o = {};
-    headers.forEach(function (h, i) { o[h] = r[i]; });
+    headers.forEach(function (h, i) { o[h] = cellToString_(r[i]); });
     return o;
   });
+}
+
+/** シートを直接編集して日付や数値・真偽値に変換された値も文字列に戻す */
+function cellToString_(v) {
+  if (v instanceof Date) return Utilities.formatDate(v, 'Asia/Tokyo', 'yyyy-MM-dd');
+  if (v === true) return 'TRUE';
+  if (v === false) return 'FALSE';
+  return v === null || v === undefined ? '' : String(v);
 }
 
 function readMenus_(from, to) {

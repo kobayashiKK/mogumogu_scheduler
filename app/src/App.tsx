@@ -1,0 +1,151 @@
+import { useEffect, useState } from 'react';
+import { Dialog } from './components/ui';
+import { today } from './lib/dates';
+import { useNav, type Tab } from './lib/nav';
+import { store, useStore } from './lib/store';
+import { IngredientForm, IngredientList } from './screens/Ingredients';
+import { MenuDay } from './screens/MenuDay';
+import { MenuWeek } from './screens/MenuWeek';
+import { Settings } from './screens/Settings';
+import { Setup } from './screens/Setup';
+import { StockForm, StockList } from './screens/Stocks';
+
+const TABS: { key: Tab; label: string; icon: string }[] = [
+  { key: 'menu', label: '献立', icon: '🍚' },
+  { key: 'stocks', label: 'ストック', icon: '🧊' },
+  { key: 'ingredients', label: '食材', icon: '🥕' },
+  { key: 'settings', label: '設定', icon: '⚙️' },
+];
+
+export function App() {
+  const conn = useStore((s) => s.conn);
+  const loaded = useStore((s) => s.loaded);
+  useEffect(() => {
+    // 起動時に最新を取得（未保存の変更は残す）
+    if (conn) void store.reload(false);
+  }, [conn]);
+  if (!conn) return <Setup />;
+  if (!loaded) return <Loading />;
+  return <Main />;
+}
+
+function Loading() {
+  const error = useStore((s) => s.error);
+  return (
+    <div className="app">
+      <div className="loading">
+        {error ? (
+          <>
+            <div className="alerts"><div className="a-err">{error}</div></div>
+            <div className="btnrow" style={{ padding: 16 }}>
+              <button className="btn btn-pri" onClick={() => store.reload(false)}>再読み込み</button>
+              <button className="btn btn-sec" onClick={() => store.disconnect()}>接続をやり直す</button>
+            </div>
+          </>
+        ) : (
+          '読み込み中…'
+        )}
+      </div>
+    </div>
+  );
+}
+
+function Main() {
+  const nav = useNav();
+  const [date, setDate] = useState(today());
+  const pending = useStore((s) => s.pending);
+  const saving = useStore((s) => s.saving);
+  const loading = useStore((s) => s.loading);
+  const error = useStore((s) => s.error);
+  const conflicts = useStore((s) => s.conflicts);
+  const toast = useStore((s) => s.toast);
+  const conn = useStore((s) => s.conn);
+  const pendingCount = Object.keys(pending).length;
+
+  useEffect(() => {
+    const warn = (e: BeforeUnloadEvent) => {
+      if (Object.keys(store.getState().pending).length) e.preventDefault();
+    };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, []);
+
+  const tab = nav.tab === 'week' ? 'menu' : nav.tab;
+  let title = 'もぐもぐ献立';
+  let body;
+  let right = null;
+  if (nav.tab === 'menu') {
+    body = <MenuDay date={date} setDate={setDate} />;
+    right = <button className="btn-s" onClick={() => nav.go({ tab: 'week' })}>週一覧</button>;
+  } else if (nav.tab === 'week') {
+    title = '週一覧';
+    body = <MenuWeek date={date} setDate={setDate} openDay={(d) => { setDate(d); nav.go({ tab: 'menu' }); }} />;
+    right = <button className="btn-s" onClick={() => nav.go({ tab: 'menu' })}>1日表示</button>;
+  } else if (nav.tab === 'stocks') {
+    if (nav.edit) {
+      title = nav.edit === 'new' ? 'ストック登録' : 'ストック編集';
+      body = <StockForm key={nav.edit} id={nav.edit} />;
+    } else {
+      title = 'ストック';
+      body = <StockList />;
+      right = <button className="btn-s" onClick={() => nav.go({ tab: 'stocks', edit: 'new' })}>＋登録</button>;
+    }
+  } else if (nav.tab === 'ingredients') {
+    if (nav.edit) {
+      title = nav.edit === 'new' ? '食材登録' : '食材編集';
+      body = <IngredientForm key={nav.edit} id={nav.edit} />;
+    } else {
+      title = '食材';
+      body = <IngredientList />;
+      right = <button className="btn-s" onClick={() => nav.go({ tab: 'ingredients', edit: 'new' })}>＋追加</button>;
+    }
+  } else {
+    title = '設定';
+    body = <Settings />;
+  }
+
+  return (
+    <div className="app">
+      <div className="appbar">
+        <h1>{title}{conn?.url === 'demo' && <span style={{ fontSize: 11, marginLeft: 6 }}>デモ</span>}</h1>
+        {loading && <span style={{ fontSize: 11 }}>更新中…</span>}
+        {right}
+      </div>
+      {error && (
+        <div className="alerts" style={{ padding: '0 12px' }}>
+          <div className="a-err" onClick={() => store.clearError()}>{error}（タップで閉じる）</div>
+        </div>
+      )}
+      {body}
+
+      {!nav.edit && pendingCount > 0 && (
+        <div className="fab">
+          <button className="btn btn-pri" style={{ flex: 1 }} disabled={saving || pendingCount === 0} onClick={() => store.save()}>
+            {saving ? '保存中…' : <>スプレッドシートに保存<span className="badge">{pendingCount}</span></>}
+          </button>
+        </div>
+      )}
+
+      <nav className="tabbar">
+        {TABS.map((t) => (
+          <button key={t.key} className={tab === t.key ? 'on' : ''} onClick={() => nav.go({ tab: t.key })}>
+            <i>{t.icon}</i>{t.label}
+          </button>
+        ))}
+      </nav>
+
+      {conflicts && (
+        <Dialog>
+          <h2>ほかの人が先に更新しています</h2>
+          <p style={{ fontSize: 13 }}>
+            {[...new Set(conflicts.map((c) => c.updated_by))].join('・')} さんが同じデータを更新しました（{conflicts.length}件）。
+          </p>
+          <div className="btnrow"><button className="btn btn-pri" onClick={() => store.reload(false).then(() => store.save())}>最新を読み込んで自分の変更を反映</button></div>
+          <div className="btnrow"><button className="btn btn-danger" onClick={() => store.reload(true)}>自分の変更を捨てて最新にする</button></div>
+          <div className="btnrow"><button className="btn btn-sec" onClick={() => store.dismissConflicts()}>あとで</button></div>
+        </Dialog>
+      )}
+      {toast && <div className="toast">{toast}</div>}
+    </div>
+  );
+}

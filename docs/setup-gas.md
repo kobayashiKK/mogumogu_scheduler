@@ -45,3 +45,15 @@
 
 ## 合言葉を変えたいとき
 Apps Script で `resetToken` を実行 → ログの新しい合言葉を両方のスマホで入れ直す。
+
+## 5. Code.gs を更新したとき
+1. Apps Script の `コード.gs` を新しい内容に貼り替えて 💾 保存
+2. 「デプロイ」→「デプロイを管理」→ 右上の ✏（編集）→ バージョン「**新バージョン**」→「デプロイ」
+   （URL と合言葉は変わらないので、アプリ側の再設定は不要）
+
+## 6. アプリの公開（GitHub Pages・最初の1回だけ）
+1. GitHub のリポジトリ → **Settings** → 左メニュー **Pages**
+2. 「Build and deployment」の **Source** を「**GitHub Actions**」にする
+3. アプリのコードが main ブランチに入ると自動で公開される（Actions タブで進捗を確認）
+4. 公開 URL：`https://<ユーザー名>.github.io/mogumogu_scheduler/`
+5. スマホで開いて URL・合言葉・名前を入力 →（iPhone）共有ボタン →「ホーム画面に追加」でアプリのように使える
