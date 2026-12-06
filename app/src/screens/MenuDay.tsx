@@ -88,7 +88,7 @@ export function MenuDay({ date, setDate }: { date: string; setDate: (d: string) 
     <div className="content">
       <div className="daynav">
         <button className="arrow" aria-label="前の週" onClick={() => goWeek(-7)}>◀</button>
-        <b>{y}年 {shortMD(ws)}〜{shortMD(addDays(ws, 6))}</b>
+        <b>{y}/{shortMD(ws)}〜{shortMD(addDays(ws, 6))}</b>
         <button className="arrow" aria-label="次の週" onClick={() => goWeek(7)}>▶</button>
       </div>
       <div className="weekstrip">
