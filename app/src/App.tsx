@@ -84,7 +84,7 @@ function Main() {
   } else if (nav.tab === 'stocks') {
     if (nav.edit) {
       title = nav.edit === 'new' ? 'ストック登録' : 'ストック編集';
-      body = <StockForm key={nav.edit} id={nav.edit} />;
+      body = <StockForm key={nav.edit} id={nav.edit} name={nav.name} />;
     } else {
       title = 'ストック';
       body = <StockList />;

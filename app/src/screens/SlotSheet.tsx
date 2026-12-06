@@ -61,7 +61,8 @@ export function SlotSheet({ date, meal, slot, onClose }: { date: string; meal: n
       .sort((a, b) => rank(a) - rank(b) || (a.made_date || '9999').localeCompare(b.made_date || '9999'));
   }, [data.stocks, ings, onlySlot, nut, q, slot, showInactive]);
 
-  const sel = data.stocks.find((s) => s.id === selected);
+  // 検索・フィルターで一覧から外れたら選択も外す
+  const sel = list.find((s) => s.id === selected);
   const hints = useMemo(() => {
     const m = new Map<string, Alert[]>();
     for (const s of list) m.set(s.id, addedAlerts(data, date, meal, slot, s.id));
@@ -73,6 +74,24 @@ export function SlotSheet({ date, meal, slot, onClose }: { date: string; meal: n
     if (!st) return false;
     return stockIngredients(st, ings).some((i) => (i.status === 'untried' || !i.status) && (!nfd.get(i.id) || nfd.get(i.id)! >= date));
   };
+
+  /** 名前だけの仮ストックを作って、そのまま予定に入れる（在庫0＝作るものリストに出る） */
+  function addDraft() {
+    const name = q.trim();
+    if (!name) return;
+    const stock: Stock = {
+      id: newId('stk'), name, kind: 'homemade', ingredient_ids: '', slots: slot, amount: '', unit: 'g', quantity: '0',
+      made_date: '', stage_index: '', active: 'TRUE', note: '', updated_at: '', updated_by: '',
+    };
+    store.upsert('stocks', stock);
+    store.upsert('menus', {
+      id: newId('mnu'), date, meal_no: String(meal), slot, stock_id: stock.id, qty: '1',
+      stage_index: '', source: 'manual', locked: 'FALSE', eaten: 'planned',
+      reaction: '', note: '', updated_at: '', updated_by: '',
+    });
+    store.toast(`仮ストック「${name}」を入れました。あとでストック画面から食材を登録してください`);
+    onClose();
+  }
 
   function add() {
     if (!sel) return;
@@ -101,10 +120,16 @@ export function SlotSheet({ date, meal, slot, onClose }: { date: string; meal: n
             {{ protein: '赤', carb: '黄', vitamin: '緑' }[n]}
           </button>
         ))}
-        <button className={showInactive ? 'on' : ''} onClick={() => setShowInactive(!showInactive)}>使い切りも</button>
+        <button className={showInactive ? 'on' : ''} onClick={() => setShowInactive(!showInactive)}>使い切った物も</button>
       </div>
       <div className="list">
         {list.length === 0 && <p className="muted center" style={{ padding: 16 }}>該当するストックがありません</p>}
+        {q.trim() && !data.stocks.some((s) => s.name === q.trim()) && (
+          <button className="draft-add" onClick={addDraft}>
+            ＋「{q.trim()}」を<b>仮ストック</b>で入れる
+            <br /><small className="muted">名前だけ先に決めて予定に入れ、食材はあとで登録します</small>
+          </button>
+        )}
         {list.map((s) => {
           const stockQty = Number(s.quantity) || 0;
           const remain = stockQty - plannedCount(data, s.id);
@@ -134,35 +159,37 @@ export function SlotSheet({ date, meal, slot, onClose }: { date: string; meal: n
           );
         })}
       </div>
-      {sel && (
-        <div style={{ marginTop: 10, display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-          {sel.name} を
-          <span className="stepper">
-            <button onClick={() => setQty(Math.max(1, qty - 1))}>−</button>
-            <span>{amountLabel(sel, qty)}</span>
-            <button onClick={() => setQty(qty + 1)}>＋</button>
-          </span>
-          {(Number(sel.quantity) || 0) - plannedCount(data, sel.id) < qty && (
-            <div className="muted" style={{ width: '100%' }}>
-              在庫が足りない分は「作る予定」になります（ストック画面の「作るものリスト」に出ます）
-            </div>
-          )}
-        </div>
-      )}
-      {sel && (
-        <div className="alerts">
-          {(hints.get(sel.id) ?? []).length === 0
-            ? <div className="a-info">i 追加しても新しい警告はありません</div>
-            : (hints.get(sel.id) ?? []).map((a, i) => (
-              <div key={i} className={a.level === 'err' ? 'a-err' : a.level === 'warn' ? 'a-warn' : 'a-info'}>
-                {a.level === 'err' ? '× ' : '! '}{a.msg}
+      <div className="sheet-foot">
+        {sel && (
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+            {sel.name} を
+            <span className="stepper">
+              <button onClick={() => setQty(Math.max(1, qty - 1))}>−</button>
+              <span>{amountLabel(sel, qty)}</span>
+              <button onClick={() => setQty(qty + 1)}>＋</button>
+            </span>
+            {(Number(sel.quantity) || 0) - plannedCount(data, sel.id) < qty && (
+              <div className="muted" style={{ width: '100%' }}>
+                在庫が足りない分は「作る予定」になります（ストック画面の「作るものリスト」に出ます）
               </div>
-            ))}
+            )}
+          </div>
+        )}
+        {sel && (
+          <div className="alerts">
+            {(hints.get(sel.id) ?? []).length === 0
+              ? <div className="a-info">i 追加しても新しい警告はありません</div>
+              : (hints.get(sel.id) ?? []).map((a, i) => (
+                <div key={i} className={a.level === 'err' ? 'a-err' : a.level === 'warn' ? 'a-warn' : 'a-info'}>
+                  {a.level === 'err' ? '× ' : '! '}{a.msg}
+                </div>
+              ))}
+          </div>
+        )}
+        <div className="btnrow">
+          <button className="btn btn-sec" onClick={() => { onClose(); nav.go({ tab: 'stocks', edit: 'new', name: q.trim() }); }}>＋ストック登録</button>
+          <button className="btn btn-pri" disabled={!sel} onClick={add}>追加する</button>
         </div>
-      )}
-      <div className="btnrow">
-        <button className="btn btn-sec" onClick={() => { onClose(); nav.go({ tab: 'stocks', edit: 'new' }); }}>＋ストック登録</button>
-        <button className="btn btn-pri" disabled={!sel} onClick={add}>追加する</button>
       </div>
     </Sheet>
   );

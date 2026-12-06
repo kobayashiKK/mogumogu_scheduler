@@ -61,6 +61,12 @@ export function MenuDay({ date, setDate }: { date: string; setDate: (d: string) 
     void store.ensureMenus(d);
   }
 
+  /** 週を移動したら、その週に今日があれば今日、なければ月曜を選ぶ */
+  function goWeek(delta: number) {
+    const nws = addDays(ws, delta);
+    go(t >= nws && t <= addDays(nws, 6) ? t : nws);
+  }
+
   function applyCount(count: number) {
     const same = data.meal_counts.find((m) => m.start_date === date);
     store.upsert('meal_counts', {
@@ -77,14 +83,14 @@ export function MenuDay({ date, setDate }: { date: string; setDate: (d: string) 
     store.toast(`${r.adds.length}件を配置しました`);
   }
 
-  const [y, mo] = [parseDate(ws).getFullYear(), parseDate(ws).getMonth() + 1];
+  const y = parseDate(ws).getFullYear();
 
   return (
     <div className="content">
       <div className="daynav">
-        <button className="arrow" aria-label="前の週" onClick={() => go(addDays(date, -7))}>◀</button>
-        <b>{y}年{mo}月 {shortMD(ws)}〜</b>
-        <button className="arrow" aria-label="次の週" onClick={() => go(addDays(date, 7))}>▶</button>
+        <button className="arrow" aria-label="前の週" onClick={() => goWeek(-7)}>◀</button>
+        <b>{y}年 {shortMD(ws)}〜{shortMD(addDays(ws, 6))}</b>
+        <button className="arrow" aria-label="次の週" onClick={() => goWeek(7)}>▶</button>
       </div>
       <div className="weekstrip">
         {days.map((d) => {

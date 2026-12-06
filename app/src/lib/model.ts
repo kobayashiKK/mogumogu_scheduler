@@ -115,3 +115,8 @@ export function amountLabel(stock: Stock, qty = 1): string {
   if (['小さじ', '大さじ', '耳かき'].includes(unit)) return `${qty}個·${unit}${Math.round(a * qty * 10) / 10}`;
   return `${qty}個·${Math.round(a * qty * 10) / 10}${unit}`;
 }
+
+/** 仮ストック：献立に入れるために名前だけで作ったもの（構成食材が未登録） */
+export function isDraft(s: Stock): boolean {
+  return !s.ingredient_ids;
+}

@@ -3,7 +3,7 @@ import { Dialog, IngredientPill, Radio, Sheet } from '../components/ui';
 import { addDays, labelMD, today } from '../lib/dates';
 import { newId } from '../lib/ids';
 import {
-  amountLabel, ingredientMap, isTrue, madeInfo, plannedCount, staleDays, stockIngredients, stockTags,
+  amountLabel, ingredientMap, isDraft, isTrue, madeInfo, plannedCount, staleDays, stockIngredients, stockTags,
 } from '../lib/model';
 import { useNav } from '../lib/nav';
 import { store, useStore } from '../lib/store';
@@ -71,10 +71,12 @@ export function StockList() {
         {toMake.map(({ s, need, first }) => (
           <div className="kv" key={s.id}>
             <span>
-              {s.name} <b className="neg">あと{need}個</b>
+              {s.name}{isDraft(s) && <span className="tag t-draft">仮</span>} <b className="neg">あと{need}個</b>
               {first && <><br /><small className="muted">最初の予定 {labelMD(first)}{first <= addDays(t0, 1) ? '（もうすぐ）' : ''}</small></>}
             </span>
-            <button className="btn btn-sec" style={{ padding: '4px 10px' }} onClick={() => made(s, need)}>作った（＋{need}）</button>
+            {isDraft(s)
+              ? <button className="btn btn-sec" style={{ padding: '4px 10px' }} onClick={() => nav.go({ tab: 'stocks', edit: s.id })}>食材を登録</button>
+              : <button className="btn btn-sec" style={{ padding: '4px 10px' }} onClick={() => made(s, need)}>作った（＋{need}）</button>}
           </div>
         ))}
       </div>
@@ -87,7 +89,7 @@ export function StockList() {
         {([['made', '作成日が古い順'], ['name', '名前順'], ['remain', '残が少ない順']] as const).map(([k, l]) => (
           <button key={k} className={sort === k ? 'on' : ''} onClick={() => setSort(k)}>{l}</button>
         ))}
-        <button className={showInactive ? 'on' : ''} onClick={() => setShowInactive(!showInactive)}>使い切りも表示</button>
+        <button className={showInactive ? 'on' : ''} onClick={() => setShowInactive(!showInactive)}>使い切った物も表示</button>
       </div>
       {rows.length === 0 && <p className="muted center" style={{ padding: 24 }}>ストックがありません。右上の「＋登録」から追加してください。</p>}
       {rows.map(({ s, qty, planned, remain }) => {
@@ -98,6 +100,7 @@ export function StockList() {
           <div className="card" key={s.id} style={inactive ? { opacity: 0.5 } : remain < 0 ? { borderColor: '#e57368' } : undefined}>
             <button className="t" style={{ width: '100%', textAlign: 'left' }} onClick={() => nav.go({ tab: 'stocks', edit: s.id })}>
               <b>{s.name}</b>
+              {isDraft(s) && <span className="tag t-draft">仮</span>}
               {t.isNew && <span className="tag t-new">NEW</span>}
               {t.allergens.filter((a) => a !== '魚').map((a) => <span key={a} className="tag t-alg">{a}</span>)}
               <span className={`kind k-${s.kind}`}>{KIND_LABEL[s.kind] ?? s.kind}</span>
@@ -105,6 +108,7 @@ export function StockList() {
             </button>
             <div className="ings">
               {stockIngredients(s, ings).map((i) => <IngredientPill key={i.id} ing={i} />)}
+              {isDraft(s) && <span className="muted">仮ストックです。タップして食材を登録すると、チェックが効くようになります</span>}
             </div>
             <div className="meta">
               <span>{amountLabel(s)} · <span className={mi.old ? 'old' : ''}>{mi.label}</span></span>
@@ -130,12 +134,12 @@ const emptyStock = (): Stock => ({
   made_date: today(), stage_index: '', active: 'TRUE', note: '', updated_at: '', updated_by: '',
 });
 
-export function StockForm({ id }: { id: string }) {
+export function StockForm({ id, name }: { id: string; name?: string }) {
   const data = useStore((s) => s.data);
   const nav = useNav();
   const ings = useMemo(() => ingredientMap(data), [data]);
   const original = id === 'new' ? null : data.stocks.find((s) => s.id === id) ?? null;
-  const [f, setF] = useState<Stock>(() => original ?? emptyStock());
+  const [f, setF] = useState<Stock>(() => original ?? { ...emptyStock(), name: name ?? '' });
   const [picker, setPicker] = useState(false);
   const [confirmDel, setConfirmDel] = useState(false);
   const [error, setError] = useState<string | null>(null);

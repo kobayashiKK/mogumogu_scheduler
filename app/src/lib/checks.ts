@@ -122,19 +122,19 @@ export function dayChecks(ctx: Ctx, date: string, nfd = newFoodDates(ctx)): Aler
   }
 
   // C3 1日の重複（主食枠を除く・栄養区分の無いだし等も除く）
+  // 同じ回の中で重なるのはOK（例：野菜だし＋人参）。別の回にまたがったら警告
   const count = new Map<string, Set<string>>();
   for (const m of menus) {
     if (m.slot === 'staple') continue;
     for (const i of menuIngredients(ctx, m)) {
       if (!i.nutrition) continue;
       if (!count.has(i.id)) count.set(i.id, new Set());
-      count.get(i.id)!.add(m.id);
+      count.get(i.id)!.add(m.meal_no);
     }
   }
-  for (const [id, set] of count) {
-    if (set.size >= 2) {
-      const meals = [...new Set(menus.filter((m) => set.has(m.id)).map((m) => m.meal_no))];
-      out.push({ level: 'warn', code: 'dup', msg: `「${ctx.ings.get(id)?.name}」が1日に${set.size}回入っています（${meals.join('・')}回目）` });
+  for (const [id, meals] of count) {
+    if (meals.size >= 2) {
+      out.push({ level: 'warn', code: 'dup', msg: `「${ctx.ings.get(id)?.name}」が1日に${meals.size}回入っています（${[...meals].sort().join('・')}回目）` });
     }
   }
 

@@ -6,6 +6,8 @@ export interface NavState {
   tab: Tab;
   /** 編集中の行 ID。'new' なら新規 */
   edit?: string;
+  /** 新規登録フォームに入れておく名称 */
+  name?: string;
 }
 
 let state: NavState = { tab: 'menu' };

@@ -51,7 +51,7 @@ input, select, textarea { font: inherit; font-size: 16px; color: #333; }
 .chip small { font-size: 10px; color: #666; }
 .chip.new { border: 2.5px solid #ff6a00 !important; box-shadow: 0 0 0 2px #ffe0c8; }
 .tag { font-size: 9.5px; border-radius: 5px; padding: 1px 4px; font-weight: bold; color: #fff; white-space: nowrap; }
-.t-new { background: #ff6a00; } .t-fe { background: #8d5a3b; } .t-alg { background: #7e57c2; }
+.t-new { background: #ff6a00; } .t-draft { background: #9e9e9e; } .t-fe { background: #8d5a3b; } .t-alg { background: #7e57c2; }
 .t-auto { background: #4a90d9; } .t-gray { background: #888; } .t-dis { background: #e0a100; } .t-ng { background: #c62828; }
 .t-stage { background: #26a69a; }
 
@@ -76,6 +76,10 @@ input, select, textarea { font: inherit; font-size: 16px; color: #333; }
 .btn-danger { border: 1px solid #e57368; color: #c62828; background: #fff; }
 .btnrow { display: flex; gap: 8px; margin-top: 12px; }
 .btnrow .btn { flex: 1; }
+/* シートの下に固定する操作エリア（リストが長くても「追加する」が見える） */
+.sheet-foot { position: sticky; bottom: calc(-16px - env(safe-area-inset-bottom)); background: #fff; margin: 0 -14px calc(-16px - env(safe-area-inset-bottom)); padding: 8px 14px calc(16px + env(safe-area-inset-bottom)); border-top: 1px solid #eee; box-shadow: 0 -4px 10px rgba(0,0,0,.06); }
+.sheet-foot .alerts { max-height: 22dvh; overflow-y: auto; }
+.draft-add { display: block; width: 100%; text-align: left; padding: 10px 8px; margin: 4px 0; border: 1px dashed #bbb; border-radius: 10px; background: #fafafa; font-size: 13px; }
 .badge { display: inline-block; min-width: 18px; padding: 0 5px; border-radius: 9px; background: #fff; color: #ff7a33; font-size: 11px; margin-left: 6px; line-height: 18px; }
 
 /* シート・ダイアログ */

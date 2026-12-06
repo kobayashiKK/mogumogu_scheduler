@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { amountLabel, nutritionStyle, stockNutritions, stockTags } from '../lib/model';
+import { amountLabel, isDraft, nutritionStyle, stockNutritions, stockTags } from '../lib/model';
 import type { Ingredient, Nutrition, Stock } from '../lib/types';
 
 export function Sheet({ children, onClose }: { children: ReactNode; onClose: () => void }) {
@@ -30,6 +30,7 @@ export function Tags({ stock, ings, isNew }: { stock: Stock; ings: Map<string, I
   const showNew = isNew ?? t.isNew;
   return (
     <>
+      {isDraft(stock) && <span className="tag t-draft">仮</span>}
       {t.ng.length > 0 && <span className="tag t-ng">NG</span>}
       {showNew && <span className="tag t-new">NEW</span>}
       {t.dislike.length > 0 && <span className="tag t-dis">苦手</span>}

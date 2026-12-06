@@ -67,6 +67,14 @@ describe('dayChecks', () => {
     ]);
     expect(codes(d, '2026-12-07').filter((c) => c.includes('dup'))).toEqual(['warn:dup']);
   });
+  it('同じ回の中で同じ食材が重なるのは重複にしない（だし＋単品など）', () => {
+    const d = fixture([menu('2026-12-07', 1, 'main', 's_mix'), menu('2026-12-07', 1, 'side', 's_carrot')]);
+    expect(codes(d, '2026-12-07')).not.toContain('warn:dup');
+  });
+  it('仮ストック（食材未登録）を入れてもチェックが落ちない', () => {
+    const d = fixture([menu('2026-12-07', 1, 'main', 's_draft')], { stocks: [stock('s_draft', '', { quantity: '0' })] });
+    expect(codes(d, '2026-12-07')).toContain('warn:nutrition');
+  });
   it('単体NGは単独のときだけ、苦手は単品なら警告', () => {
     const alone = fixture([menu('2026-12-07', 1, 'side', 's_onion'), menu('2026-12-07', 1, 'main', 's_shirasu')]);
     expect(codes(alone, '2026-12-07')).toContain('warn:solo');
