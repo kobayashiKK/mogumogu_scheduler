@@ -94,6 +94,8 @@ input, select, textarea { font: inherit; font-size: 16px; color: #333; }
 .list .it .nm small { display: block; font-size: 11px; color: #888; margin-top: 1px; }
 .list .it .st { font-size: 12px; color: #555; text-align: right; white-space: nowrap; }
 .list .it.dis { opacity: .4; }
+.list .it.out .nm { color: #888; }
+.list .it.out .sw { opacity: .5; }
 .list .it.sel { background: #fff5ec; border-radius: 8px; }
 .stepper { display: inline-flex; align-items: center; border: 1px solid #ccc; border-radius: 16px; overflow: hidden; }
 .stepper button { padding: 4px 12px; background: #f3f3f3; font-size: 16px; }
@@ -151,3 +153,5 @@ input, select, textarea { font: inherit; font-size: 16px; color: #333; }
 .tbl { width: 100%; border-collapse: collapse; font-size: 12px; }
 .tbl th { text-align: left; background: #f7f2ec; padding: 5px; font-weight: normal; color: #777; }
 .tbl td { padding: 6px 5px; border-bottom: 1px solid #f0f0f0; vertical-align: top; }
+.card.tomake { border-color: #ffb27a; background: #fffaf5; }
+.card.tomake .kv:last-child { border-bottom: none; }

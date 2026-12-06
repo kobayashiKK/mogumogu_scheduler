@@ -6,12 +6,15 @@ import {
   amountLabel, ingredientMap, isTrue, madeInfo, plannedCount, staleDays, stockIngredients, stockNutritions,
 } from '../lib/model';
 import { store, useStore } from '../lib/store';
-import type { Nutrition, Slot } from '../lib/types';
+import type { Nutrition, Slot, Stock } from '../lib/types';
 import { KIND_LABEL, SLOTS } from '../lib/types';
 import { useNav } from '../lib/nav';
 import { stageFor } from '../lib/auto';
 import { dayChecks, makeCtx, newFoodDates, type Alert } from '../lib/checks';
 import type { AllData, Menu } from '../lib/types';
+
+const isActive = (s: Stock) => isTrue(s.active) || s.active === '';
+const rank = (s: Stock) => (!isActive(s) ? 2 : (Number(s.quantity) || 0) <= 0 ? 1 : 0);
 
 const SHORT: Record<string, string> = {
   dup: '重複', new_day: '曜日NG', new_count: '新食材2品', ng: 'NG食材', solo: '単体NG', dislike: '苦手', new_meal: '新食材',
@@ -38,6 +41,7 @@ export function SlotSheet({ date, meal, slot, onClose }: { date: string; meal: n
   const [q, setQ] = useState('');
   const [selected, setSelected] = useState<string | null>(null);
   const [qty, setQty] = useState(1);
+  const [showInactive, setShowInactive] = useState(false);
   const stale = staleDays(data);
   const slotLabel = SLOTS.find((s) => s.key === slot)!.label;
 
@@ -45,7 +49,7 @@ export function SlotSheet({ date, meal, slot, onClose }: { date: string; meal: n
 
   const list = useMemo(() => {
     return data.stocks
-      .filter((s) => isTrue(s.active) || s.active === '')
+      .filter((s) => showInactive || isActive(s))
       .filter((s) => !onlySlot || !s.slots || s.slots.split(',').includes(slot))
       .filter((s) => !nut || stockNutritions(s, ings).includes(nut))
       .filter((s) => {
@@ -53,8 +57,9 @@ export function SlotSheet({ date, meal, slot, onClose }: { date: string; meal: n
         const hay = s.name + stockIngredients(s, ings).map((i) => i.name).join(' ');
         return hay.includes(q.trim());
       })
-      .sort((a, b) => (a.made_date || '9999').localeCompare(b.made_date || '9999'));
-  }, [data.stocks, ings, onlySlot, nut, q, slot]);
+      // 在庫ありを先に、その中で作成日が古い順。在庫切れ・使い切りは後ろ
+      .sort((a, b) => rank(a) - rank(b) || (a.made_date || '9999').localeCompare(b.made_date || '9999'));
+  }, [data.stocks, ings, onlySlot, nut, q, slot, showInactive]);
 
   const sel = data.stocks.find((s) => s.id === selected);
   const hints = useMemo(() => {
@@ -71,6 +76,8 @@ export function SlotSheet({ date, meal, slot, onClose }: { date: string; meal: n
 
   function add() {
     if (!sel) return;
+    // 使い切りのストックを予定に入れたら「作る予定」として一覧に戻す（在庫0のまま）
+    if (!isActive(sel)) store.upsert('stocks', { ...sel, active: 'TRUE', quantity: '0' });
     store.upsert('menus', {
       id: newId('mnu'), date, meal_no: String(meal), slot, stock_id: sel.id, qty: String(qty),
       stage_index: stageFor(sel, ings), source: 'manual', locked: 'FALSE', eaten: 'planned',
@@ -94,6 +101,7 @@ export function SlotSheet({ date, meal, slot, onClose }: { date: string; meal: n
             {{ protein: '赤', carb: '黄', vitamin: '緑' }[n]}
           </button>
         ))}
+        <button className={showInactive ? 'on' : ''} onClick={() => setShowInactive(!showInactive)}>使い切りも</button>
       </div>
       <div className="list">
         {list.length === 0 && <p className="muted center" style={{ padding: 16 }}>該当するストックがありません</p>}
@@ -102,11 +110,11 @@ export function SlotSheet({ date, meal, slot, onClose }: { date: string; meal: n
           const remain = stockQty - plannedCount(data, s.id);
           const mi = madeInfo(s, stale);
           const out = stockQty <= 0;
+          const inactive = !isActive(s);
           return (
             <button
               key={s.id}
-              className={`it${out ? ' dis' : ''}${selected === s.id ? ' sel' : ''}`}
-              disabled={out}
+              className={`it${out ? ' out' : ''}${selected === s.id ? ' sel' : ''}`}
               onClick={() => { setSelected(s.id); setQty(1); }}
             >
               <NutritionSwatch nuts={stockNutritions(s, ings)} />
@@ -115,8 +123,8 @@ export function SlotSheet({ date, meal, slot, onClose }: { date: string; meal: n
                 <small>{KIND_LABEL[s.kind] ?? s.kind} · {amountLabel(s)} · {mi.label}</small>
               </span>
               <span className="st">
-                {out ? '在庫切れ' : `在庫${stockQty}`}
-                {!out && <><br /><span className={remain < 0 ? 'neg' : ''}>残{remain}</span></>}
+                {inactive ? '使い切り' : out ? '在庫切れ' : `在庫${stockQty}`}
+                <br /><span className={remain < 0 ? 'neg' : ''}>{out ? '作る予定に' : `残${remain}`}</span>
                 {mi.old && <><br /><span className="old">古い</span></>}
                 {(hints.get(s.id) ?? []).filter((a) => SHORT[a.code]).slice(0, 2).map((a) => (
                   <span key={a.code}><br /><span className={a.level === 'err' ? 'neg' : 'old'}>{a.level === 'err' ? '×' : '!'}{SHORT[a.code]}</span></span>
@@ -134,6 +142,11 @@ export function SlotSheet({ date, meal, slot, onClose }: { date: string; meal: n
             <span>{amountLabel(sel, qty)}</span>
             <button onClick={() => setQty(qty + 1)}>＋</button>
           </span>
+          {(Number(sel.quantity) || 0) - plannedCount(data, sel.id) < qty && (
+            <div className="muted" style={{ width: '100%' }}>
+              在庫が足りない分は「作る予定」になります（ストック画面の「作るものリスト」に出ます）
+            </div>
+          )}
         </div>
       )}
       {sel && (

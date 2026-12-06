@@ -1,5 +1,5 @@
 // 献立チェック（Phase 2）。日付ごとに警告・エラーの一覧を作る。
-import { parseDate, today } from './dates';
+import { addDays, parseDate, today } from './dates';
 import { ingredientMap, isTrue, mealsPerDay, plannedCount, stockIngredients, stockMap, stockNutritions } from './model';
 import { newFoodRules, parseStages, WEEKDAY_KEYS } from './rules';
 import type { AllData, Ingredient, Menu, Nutrition, Stock } from './types';
@@ -188,7 +188,13 @@ export function dayChecks(ctx: Ctx, date: string, nfd = newFoodDates(ctx)): Aler
       const s = ctx.stocks.get(m.stock_id);
       if (!s) continue;
       const remain = (Number(s.quantity) || 0) - plannedCount(ctx.data, s.id);
-      if (remain < 0) out.push({ level: 'warn', code: 'stock', msg: `在庫不足：「${s.name}」（予定に対して ${-remain} 個足りません）` });
+      if (remain >= 0) continue;
+      // 明日までの分は「作らないと間に合わない」ので警告、それより先は「作る予定」のお知らせ
+      if (date <= addDays(today(), 1)) {
+        out.push({ level: 'warn', code: 'stock', msg: `在庫不足：「${s.name}」があと ${-remain} 個必要です（早めに作りましょう）` });
+      } else {
+        out.push({ level: 'info', code: 'stock', msg: `作る予定：「${s.name}」をあと ${-remain} 個作る必要があります` });
+      }
     }
   }
 

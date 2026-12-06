@@ -158,3 +158,23 @@ describe('applyRecords', () => {
     expect(s.map((x) => `${x.ing.id}:${x.current}->${x.next}`)).toEqual(['yolk:a->b']);
   });
 });
+
+describe('在庫切れの予定（作る予定）', () => {
+  it('明日までは警告、それより先はお知らせ', async () => {
+    const { vi } = await import('vitest');
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 6, 9));
+    try {
+      const out = { stocks: [stock('s_none', 'carrot', { quantity: '0', active: 'FALSE' })] };
+      const d = fixture([
+        menu('2026-12-07', 1, 'side', 's_none'),
+        menu('2026-12-10', 1, 'side', 's_none'),
+      ], out);
+      expect(codes(d, '2026-12-07')).toContain('warn:stock');
+      expect(codes(d, '2026-12-10')).toContain('info:stock');
+      expect(codes(d, '2026-12-10')).not.toContain('warn:stock');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});

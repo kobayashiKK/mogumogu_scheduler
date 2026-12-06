@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Dialog, IngredientPill, Radio, Sheet } from '../components/ui';
-import { today } from '../lib/dates';
+import { addDays, labelMD, today } from '../lib/dates';
 import { newId } from '../lib/ids';
 import {
   amountLabel, ingredientMap, isTrue, madeInfo, plannedCount, staleDays, stockIngredients, stockTags,
@@ -34,12 +34,49 @@ export function StockList() {
     );
 
   function adjust(s: Stock, d: number) {
-    const q = Math.max(0, (Number(s.quantity) || 0) + d);
-    store.upsert('stocks', { ...s, quantity: String(q) });
+    const before = Number(s.quantity) || 0;
+    const q = Math.max(0, before + d);
+    // 在庫0から増やした＝新しく作った、とみなして作成日を今日にする
+    const made = before === 0 && q > 0 ? { made_date: today(), active: 'TRUE' } : {};
+    store.upsert('stocks', { ...s, ...made, quantity: String(q) });
+  }
+
+  // 作るものリスト：予定に対して在庫が足りないストック（使い切りも含む）
+  const t0 = today();
+  const toMake = data.stocks
+    .map((s) => {
+      const need = plannedCount(data, s.id) - (Number(s.quantity) || 0);
+      const first = data.menus
+        .filter((m) => m.stock_id === s.id && m.date >= t0 && (m.eaten === 'planned' || !m.eaten))
+        .map((m) => m.date).sort()[0];
+      return { s, need, first };
+    })
+    .filter((r) => r.need > 0)
+    .sort((a, b) => (a.first ?? '').localeCompare(b.first ?? ''));
+
+  function made(s: Stock, n: number) {
+    const before = Number(s.quantity) || 0;
+    store.upsert('stocks', { ...s, quantity: String(before + n), made_date: today(), active: 'TRUE' });
+    store.toast(`${s.name} を ${n}個 追加しました`);
   }
 
   return (
     <div className="content">
+      {toMake.length > 0 && (
+        <div className="card tomake">
+          <b>作るものリスト</b>
+          <span className="muted">（予定に対して在庫が足りない分）</span>
+          {toMake.map(({ s, need, first }) => (
+            <div className="kv" key={s.id}>
+              <span>
+                {s.name} <b className="neg">あと{need}個</b>
+                {first && <><br /><small className="muted">最初の予定 {labelMD(first)}{first <= addDays(t0, 1) ? '（もうすぐ）' : ''}</small></>}
+              </span>
+              <button className="btn btn-sec" style={{ padding: '4px 10px' }} onClick={() => made(s, need)}>作った（＋{need}）</button>
+            </div>
+          ))}
+        </div>
+      )}
       <div className="filters">
         {([['all', 'すべて'], ['single', '単品'], ['homemade', '手作りミックス'], ['commercial', '市販品'], ['short', '残0以下']] as const).map(([k, l]) => (
           <button key={k} className={kind === k ? 'on' : ''} onClick={() => setKind(k)}>{l}</button>
