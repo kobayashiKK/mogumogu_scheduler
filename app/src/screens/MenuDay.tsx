@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Dialog, Sheet, StockChip } from '../components/ui';
 import { autoPlace, type AutoResult } from '../lib/auto';
 import { dayChecks, newIngredientsOn, worstLevel, type Alert, type Ctx } from '../lib/checks';
@@ -62,6 +62,30 @@ export function MenuDay({ date, setDate }: { date: string; setDate: (d: string) 
   }
 
   /** 週の移動：▶は翌週の月曜、◀は前週の日曜を選ぶ（月曜で◀なら前日、日曜で▶なら翌日） */
+  // 横スワイプで日を移動：左スワイプ（指を左へ）→前日、右スワイプ（指を右へ）→翌日
+  const touch = useRef<{ x: number; y: number; t: number } | null>(null);
+  function onTouchStart(e: React.TouchEvent) {
+    const p = e.touches[0];
+    const el = e.target as HTMLElement;
+    // シート・ダイアログの中、横スクロールする所、画面の端（ブラウザの戻る操作）では反応しない
+    if (e.touches.length !== 1 || el.closest('.sheet, .dialog, .dim, .weekstrip, input, textarea')
+      || p.clientX < 24 || p.clientX > window.innerWidth - 24) {
+      touch.current = null;
+      return;
+    }
+    touch.current = { x: p.clientX, y: p.clientY, t: Date.now() };
+  }
+  function onTouchEnd(e: React.TouchEvent) {
+    const s0 = touch.current;
+    touch.current = null;
+    if (!s0) return;
+    const p = e.changedTouches[0];
+    const dx = p.clientX - s0.x;
+    const dy = p.clientY - s0.y;
+    if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.5 || Date.now() - s0.t > 800) return;
+    go(addDays(date, dx < 0 ? -1 : 1));
+  }
+
   function goWeek(delta: number) {
     go(delta > 0 ? addDays(ws, 7) : addDays(ws, -1));
   }
@@ -85,7 +109,7 @@ export function MenuDay({ date, setDate }: { date: string; setDate: (d: string) 
   const y = parseDate(ws).getFullYear();
 
   return (
-    <div className="content">
+    <div className="content" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
       <div className="daynav">
         <button className="arrow" aria-label="前の週" onClick={() => goWeek(-7)}>◀</button>
         <b>{y}/{shortMD(ws)}〜{shortMD(addDays(ws, 6))}</b>

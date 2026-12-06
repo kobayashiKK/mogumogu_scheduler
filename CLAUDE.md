@@ -40,7 +40,7 @@ npx tsc --noEmit # 型チェックだけ
   - `auto.ts` — 週の自動配置 `autoPlace`（ロックされていない auto の予定を置き直す）
   - `record.ts` — 「食べた？」の記録（在庫を減らす・初回日と状態の更新）、段階を上げる提案
   - `dates.ts` — 日付は常に `YYYY-MM-DD` 文字列で扱う（`today()`, `addDays`, `weekStart` は月曜始まり）
-- `screens/` — `MenuDay`（日の献立・週ストリップ・自動配置）、`MenuWeek`（週一覧・定期食材トラッカー）、`SlotSheet`（ストック選択と追加時の警告プレビュー）、`EatenSheet`、`Stocks`（一覧・作るものリスト・登録フォーム）、`Ingredients`、`Settings` + `RulesSettings`、`Setup`
+- `screens/` — `MenuDay`（日の献立・週ストリップ・横スワイプで日移動（左→前日・右→翌日）・自動配置）、`MenuWeek`（週一覧・定期食材トラッカー）、`SlotSheet`（ストック選択と追加時の警告プレビュー）、`EatenSheet`、`Stocks`（一覧・作るものリスト・登録フォーム）、`Ingredients`、`Settings` + `RulesSettings`、`Setup`
 
 ## データ（スプレッドシート）
 
