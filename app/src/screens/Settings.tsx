@@ -100,7 +100,7 @@ export function Settings() {
         <button className="btn btn-sec" onClick={() => store.reload(false)}>最新を読み込む</button>
         <button className="btn btn-danger" onClick={() => setConfirmOut(true)}>接続を解除</button>
       </div>
-      <p className="muted" style={{ marginTop: 16 }}>もぐもぐスケジューラー v1.0</p>
+      <p className="muted" style={{ marginTop: 16 }}>もぐもぐスケジューラー v1.1</p>
 
       {addOpen && (
         <Dialog onClose={() => setAddOpen(false)}>

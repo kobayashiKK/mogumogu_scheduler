@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import { Dialog, Sheet, StockChip } from '../components/ui';
+import { ackKey, nextAckRow, splitApproved } from '../lib/acks';
 import { autoPlace, type AutoResult } from '../lib/auto';
 import { dayChecks, newIngredientsOn, worstLevel, type Alert, type Ctx } from '../lib/checks';
 import { addDays, labelMD, parseDate, shortMD, today, weekDays, weekStart, DOW } from '../lib/dates';
@@ -23,7 +24,8 @@ const MARK: Record<string, { mark: string; cls: string }> = {
 
 export function dayMark(ctx: Ctx, nfd: Map<string, string>, date: string): { mark: string; cls: string; alerts: Alert[] } {
   if (!ctx.data.menus.some((m) => m.date === date)) return { mark: '', cls: '', alerts: [] };
-  const alerts = dayChecks(ctx, date, nfd);
+  // 承認済みの警告は印・件数に数えない
+  const alerts = splitApproved(ctx.data, date, dayChecks(ctx, date, nfd)).open;
   const w = worstLevel(alerts);
   return { ...(w ? MARK[w] : { mark: '○', cls: 'dot-ok' }), alerts };
 }
@@ -54,9 +56,17 @@ export function MenuDay({ date, setDate }: { date: string; setDate: (d: string) 
   const days = weekDays(ws);
   const n = mealsPerDay(data, date);
   const t = today();
-  const alerts = useMemo(() => dayChecks(ctx, date, nfd), [ctx, nfd, date]);
+  const allAlerts = useMemo(() => dayChecks(ctx, date, nfd), [ctx, nfd, date]);
+  const { open: alerts, approved } = useMemo(() => splitApproved(data, date, allAlerts), [data, date, allAlerts]);
   const news = useMemo(() => newIngredientsOn(ctx, date, nfd), [ctx, nfd, date]);
   const suggestions = useMemo(() => stageSuggestions(ctx), [ctx]);
+
+  /** 1日チェックの警告を承認する／承認を取り消す */
+  function approve(a: Alert, on: boolean) {
+    const row = nextAckRow(data, date, a.msg, on, allAlerts);
+    if (row) store.upsert('settings', row);
+    else store.remove('settings', ackKey(date));
+  }
 
   function go(d: string) {
     setDate(d);
@@ -203,12 +213,24 @@ export function MenuDay({ date, setDate }: { date: string; setDate: (d: string) 
         <div className="daysum">
           <h3>{shortMD(date)} の1日チェック</h3>
           {alerts.length === 0 ? (
-            <div className="alerts"><div className="a-info">○ 問題ありません</div></div>
+            <div className="alerts"><div className="a-info">○ 問題ありません{approved.length > 0 && '（承認済みを除く）'}</div></div>
           ) : (
             <div className="alerts">
               {alerts.map((a, i) => (
-                <div key={i} className={a.level === 'err' ? 'a-err' : a.level === 'warn' ? 'a-warn' : 'a-info'}>
-                  {a.level === 'err' ? '× ' : a.level === 'warn' ? '! ' : 'i '}{a.msg}
+                <div key={i} className={`ack-row ${a.level === 'err' ? 'a-err' : a.level === 'warn' ? 'a-warn' : 'a-info'}`}>
+                  <span>{a.level === 'err' ? '× ' : a.level === 'warn' ? '! ' : 'i '}{a.msg}</span>
+                  <button className="ack-btn" onClick={() => approve(a, true)}>承認</button>
+                </div>
+              ))}
+            </div>
+          )}
+          {approved.length > 0 && (
+            <div className="alerts acked">
+              <div className="ack-h">承認済み（問題ないと確認したもの）</div>
+              {approved.map((a, i) => (
+                <div key={i} className="ack-row a-done">
+                  <span>✓ {a.msg}</span>
+                  <button className="ack-btn" onClick={() => approve(a, false)}>戻す</button>
                 </div>
               ))}
             </div>

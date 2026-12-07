@@ -41,7 +41,7 @@ export function describePending(pending: Record<string, Change>, data: AllData):
         text = `${labelMD(r.start_date)}から ${r.meals_per_day}回食`;
         break;
       default:
-        text = SETTING_JA[r.key] ?? r.key;
+        text = r.key.startsWith('ack:') ? `${labelMD(r.key.slice(4))} の1日チェックの承認` : SETTING_JA[r.key] ?? r.key;
     }
     return { sheet: c.sheet, op, text };
   });

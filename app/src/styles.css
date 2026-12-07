@@ -178,3 +178,11 @@ input, select, textarea { font: inherit; font-size: 16px; color: #333; }
 .phase-list { display: flex; flex-direction: column; gap: 6px; }
 .phase-list button { text-align: left; border: 1px solid #ddd; border-radius: 9px; padding: 8px 10px; font-size: 13px; background: #fff; }
 .phase-list .on { border-color: #ff7a33; background: #fff1e6; color: #c25b00; font-weight: bold; }
+
+/* 1日チェックの承認 */
+.alerts .ack-row { display: flex; align-items: center; gap: 8px; }
+.alerts .ack-row > span { flex: 1; }
+.ack-btn { flex: none; font-size: 12px; padding: 3px 10px; border-radius: 999px; background: rgba(255,255,255,.75); border: 1px solid currentColor; color: inherit; }
+.alerts.acked { margin-top: 10px; }
+.alerts .ack-h { background: none; padding: 0 2px; margin-top: 0; color: #888; font-size: 12px; }
+.alerts .a-done { background: #f1f1f1; color: #777; }
