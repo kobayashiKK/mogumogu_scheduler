@@ -171,3 +171,10 @@ input, select, textarea { font: inherit; font-size: 16px; color: #333; }
 .tbl td { padding: 6px 5px; border-bottom: 1px solid #f0f0f0; vertical-align: top; }
 .card.tomake { border-color: #ffb27a; background: #fffaf5; }
 .card.tomake .kv:last-child { border-bottom: none; }
+
+/* AI に献立を相談する文章 */
+.ai-link { font-size: 12px; color: #999; text-decoration: underline; }
+.ai-text { width: 100%; height: 220px; margin-top: 10px; font-size: 11.5px; line-height: 1.5; border: 1px solid #ddd; border-radius: 9px; padding: 8px; background: #fafafa; resize: vertical; font-family: inherit; }
+.phase-list { display: flex; flex-direction: column; gap: 6px; }
+.phase-list button { text-align: left; border: 1px solid #ddd; border-radius: 9px; padding: 8px 10px; font-size: 13px; background: #fff; }
+.phase-list .on { border-color: #ff7a33; background: #fff1e6; color: #c25b00; font-weight: bold; }

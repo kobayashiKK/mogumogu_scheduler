@@ -39,8 +39,9 @@ npx tsc --noEmit # 型チェックだけ
   - `rules.ts` — settings シートの JSON（定期食材・新食材の曜日ルール・段階）を読む
   - `auto.ts` — 週の自動配置 `autoPlace`（ロックされていない auto の予定を置き直す）
   - `record.ts` — 「食べた？」の記録（在庫を減らす・初回日と状態の更新）、段階を上げる提案
+  - `prompt.ts` — 生成AIのチャットに貼る献立の相談文 `buildPrompt`（期間・離乳期 `weaning_phase`・ストック残・既食/未食・ルール・予定・答え方）。新食材を入れない指定もできる
   - `dates.ts` — 日付は常に `YYYY-MM-DD` 文字列で扱う（`today()`, `addDays`, `weekStart` は月曜始まり）
-- `screens/` — `MenuDay`（日の献立・週ストリップ・横スワイプで日移動（左→翌日・右→前日）・自動配置）、`MenuWeek`（週一覧・定期食材トラッカー）、`SlotSheet`（ストック選択と追加時の警告プレビュー）、`EatenSheet`、`Stocks`（一覧・作るものリスト・登録フォーム）、`Ingredients`、`Settings` + `RulesSettings`、`Setup`
+- `screens/` — `MenuDay`（日の献立・週ストリップ・横スワイプで日移動（左→翌日・右→前日）・自動配置・いちばん下に「AI に献立を相談する文章を作る」＝`AiPrompt`）、`MenuWeek`（週一覧・定期食材トラッカー）、`SlotSheet`（ストック選択と追加時の警告プレビュー）、`EatenSheet`、`Stocks`（一覧・作るものリスト・登録フォーム）、`Ingredients`、`Settings`（離乳期の切替を含む）+ `RulesSettings`、`Setup`
 
 ## データ（スプレッドシート）
 
@@ -62,4 +63,5 @@ npx tsc --noEmit # 型チェックだけ
 ## 今後の候補（未着手）
 
 - C8 目安量チェック（単位が混在するため保留）
+- AI の答え（表）を献立に取り込む
 - Phase 4: 献立の複製ボタン、単品のまとめて登録、空き枠の自動提案

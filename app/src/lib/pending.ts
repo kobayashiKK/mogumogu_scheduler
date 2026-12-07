@@ -14,7 +14,7 @@ export const SHEET_JA: Record<SheetName, string> = {
 };
 const ORDER: SheetName[] = ['menus', 'stocks', 'ingredients', 'meal_counts', 'settings'];
 const SETTING_JA: Record<string, string> = {
-  periodic_rules: '定期食材のルール', new_food_rules: '新食材のルール', stale_days: '「古い」とみなす日数', stage_advance_count: '段階を上げる回数',
+  periodic_rules: '定期食材のルール', new_food_rules: '新食材のルール', stale_days: '「古い」とみなす日数', stage_advance_count: '段階を上げる回数', weaning_phase: '離乳期',
 };
 const EATEN_JA: Record<string, string> = { eaten: '完食', partial: '少し', skipped: '食べなかった' };
 

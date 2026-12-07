@@ -11,6 +11,7 @@ import { store, useStore } from '../lib/store';
 import type { Menu, Slot } from '../lib/types';
 import { SLOTS } from '../lib/types';
 import { useCtx } from '../lib/useCtx';
+import { AiPrompt } from './AiPrompt';
 import { EatenSheet } from './EatenSheet';
 import { SlotSheet } from './SlotSheet';
 
@@ -46,6 +47,7 @@ export function MenuDay({ date, setDate }: { date: string; setDate: (d: string) 
   const [chipTarget, setChipTarget] = useState<Menu | null>(null);
   const [eatTarget, setEatTarget] = useState<number | null>(null);
   const [countChange, setCountChange] = useState<number | null>(null);
+  const [aiOpen, setAiOpen] = useState(false);
   const [auto, setAuto] = useState<AutoResult | null>(null);
 
   const ws = weekStart(date);
@@ -218,10 +220,14 @@ export function MenuDay({ date, setDate }: { date: string; setDate: (d: string) 
         <button className="btn btn-blue" onClick={() => setAuto(autoPlace(data, ws, t))}>✨ 今週の定期食材を自動配置</button>
       </div>
       <p className="muted center" style={{ marginTop: 8 }}>カードをタップすると量の変更・固定・削除ができます</p>
+      <p className="center" style={{ marginTop: 18 }}>
+        <button className="ai-link" onClick={() => setAiOpen(true)}>AI に献立を相談する文章を作る</button>
+      </p>
 
       {slotTarget && <SlotSheet date={date} meal={slotTarget.meal} slot={slotTarget.slot} onClose={() => setSlotTarget(null)} />}
       {chipTarget && <ChipSheet menu={chipTarget} onClose={() => setChipTarget(null)} />}
       {eatTarget && <EatenSheet date={date} meal={eatTarget} onClose={() => setEatTarget(null)} />}
+      {aiOpen && <AiPrompt date={date} onClose={() => setAiOpen(false)} />}
       {auto && <AutoDialog result={auto} ws={ws} onApply={() => applyAuto(auto)} onClose={() => setAuto(null)} />}
       {countChange && (
         <Dialog onClose={() => setCountChange(null)}>

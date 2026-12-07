@@ -4,6 +4,7 @@ import { today } from '../lib/dates';
 import { newId } from '../lib/ids';
 import { staleDays } from '../lib/model';
 import { store, useStore } from '../lib/store';
+import { PHASES, weaningPhase, type WeaningPhase } from '../lib/prompt';
 import { RulesSettings } from './RulesSettings';
 
 export function Settings() {
@@ -37,8 +38,25 @@ export function Settings() {
     });
   }
 
+  function setPhase(v: WeaningPhase) {
+    const cur = data.settings.find((s) => s.key === 'weaning_phase');
+    store.upsert('settings', {
+      key: 'weaning_phase', value: v, note: cur?.note ?? '離乳期 early(5-6か月) / middle(7-8) / late(9-11) / complete(12-18)',
+      updated_at: cur?.updated_at ?? '', updated_by: cur?.updated_by ?? '',
+    });
+  }
+  const phase = weaningPhase(data);
+
   return (
     <div className="content">
+      <div className="sec">離乳期</div>
+      <div className="phase-list">
+        {PHASES.map((p) => (
+          <button key={p.key} className={phase === p.key ? 'on' : ''} onClick={() => setPhase(p.key)}>{p.label}</button>
+        ))}
+      </div>
+      <p className="muted">献立タブの「AI に献立を相談する文章」に使います</p>
+
       <div className="sec">食事回数（履歴）</div>
       {history.map((m) => (
         <div className="kv" key={m.id}>
@@ -82,7 +100,7 @@ export function Settings() {
         <button className="btn btn-sec" onClick={() => store.reload(false)}>最新を読み込む</button>
         <button className="btn btn-danger" onClick={() => setConfirmOut(true)}>接続を解除</button>
       </div>
-      <p className="muted" style={{ marginTop: 16 }}>もぐもぐスケジューラー v0.9</p>
+      <p className="muted" style={{ marginTop: 16 }}>もぐもぐスケジューラー v1.0</p>
 
       {addOpen && (
         <Dialog onClose={() => setAddOpen(false)}>
