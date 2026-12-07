@@ -195,3 +195,26 @@ describe('在庫切れの予定（作る予定）', () => {
     }
   });
 });
+
+describe('在庫が尽きたあとの予定だけに在庫不足を出す', () => {
+  it('在庫1で2回入れたら、1回目は出ず2回目だけ', async () => {
+    const { vi } = await import('vitest');
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 6, 9));
+    try {
+      const one = { stocks: [stock('s_one', 'carrot', { quantity: '1' })] };
+      const d = fixture([
+        menu('2026-12-07', 1, 'side', 's_one'),
+        menu('2026-12-08', 1, 'side', 's_one'),
+        menu('2026-12-10', 1, 'side', 's_one'),
+      ], one);
+      expect(codes(d, '2026-12-07')).not.toContain('warn:stock');
+      expect(codes(d, '2026-12-07')).not.toContain('info:stock');
+      expect(codes(d, '2026-12-08')).toContain('info:stock');
+      const msg = dayChecks(makeCtx(d), '2026-12-10', newFoodDates(makeCtx(d))).find((a) => a.code === 'stock')!.msg;
+      expect(msg).toContain('1 個');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});

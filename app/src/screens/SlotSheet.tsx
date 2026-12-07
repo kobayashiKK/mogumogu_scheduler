@@ -3,7 +3,7 @@ import { IngredientPill, NutritionSwatch, Sheet, Tags } from '../components/ui';
 import { labelMD } from '../lib/dates';
 import { newId } from '../lib/ids';
 import {
-  amountLabel, ingredientMap, isTrue, madeInfo, plannedCount, staleDays, stockIngredients, stockNutritions,
+  amountLabel, ingredientMap, isTrue, madeInfo, plannedCount, plannedUntil, staleDays, stockIngredients, stockNutritions,
 } from '../lib/model';
 import { store, useStore } from '../lib/store';
 import type { Nutrition, Slot, Stock } from '../lib/types';
@@ -235,7 +235,7 @@ export function SlotSheet({ date, meal, slot, onClose }: { date: string; meal: n
               <span>{amountLabel(sel, qty)}</span>
               <button onClick={() => setQty(qty + 1)}>＋</button>
             </span>
-            {(Number(sel.quantity) || 0) - plannedCount(data, sel.id) < qty && (
+            {(Number(sel.quantity) || 0) - plannedUntil(data, sel.id, date) < qty && (
               <div className="muted" style={{ width: '100%' }}>
                 在庫が足りない分は「作る予定」になります（ストック画面の「作るものリスト」に出ます）
               </div>

@@ -1,6 +1,6 @@
 // 献立チェック（Phase 2）。日付ごとに警告・エラーの一覧を作る。
 import { addDays, parseDate, today } from './dates';
-import { ingredientMap, isTrue, mealsPerDay, plannedCount, stockIngredients, stockMap, stockNutritions } from './model';
+import { ingredientMap, isTrue, mealsPerDay, plannedUntil, stockIngredients, stockMap, stockNutritions } from './model';
 import { newFoodRules, parseStages, WEEKDAY_KEYS } from './rules';
 import type { AllData, Ingredient, Menu, Nutrition, Stock } from './types';
 import { NUTRITION_LABEL } from './types';
@@ -179,7 +179,7 @@ export function dayChecks(ctx: Ctx, date: string, nfd = newFoodDates(ctx)): Aler
     }
   }
 
-  // C10 在庫不足（今日以降）
+  // C10 在庫不足（今日以降）：前の日から順に在庫を使っていき、尽きたあとの日だけに出す
   if (date >= today()) {
     const seen = new Set<string>();
     for (const m of menus) {
@@ -187,13 +187,16 @@ export function dayChecks(ctx: Ctx, date: string, nfd = newFoodDates(ctx)): Aler
       seen.add(m.stock_id);
       const s = ctx.stocks.get(m.stock_id);
       if (!s) continue;
-      const remain = (Number(s.quantity) || 0) - plannedCount(ctx.data, s.id);
-      if (remain >= 0) continue;
+      const qty = Number(s.quantity) || 0;
+      const before = plannedUntil(ctx.data, s.id, date, false);
+      const upto = plannedUntil(ctx.data, s.id, date, true);
+      const short = Math.min(upto - before, upto - qty);
+      if (short <= 0) continue;
       // 明日までの分は「作らないと間に合わない」ので警告、それより先は「作る予定」のお知らせ
       if (date <= addDays(today(), 1)) {
-        out.push({ level: 'warn', code: 'stock', msg: `在庫不足：「${s.name}」があと ${-remain} 個必要です（早めに作りましょう）` });
+        out.push({ level: 'warn', code: 'stock', msg: `在庫不足：「${s.name}」がこの日の分 ${short} 個足りません（早めに作りましょう）` });
       } else {
-        out.push({ level: 'info', code: 'stock', msg: `作る予定：「${s.name}」をあと ${-remain} 個作る必要があります` });
+        out.push({ level: 'info', code: 'stock', msg: `作る予定：「${s.name}」をこの日までに ${short} 個作る必要があります` });
       }
     }
   }

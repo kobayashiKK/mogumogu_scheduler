@@ -94,6 +94,14 @@ export function plannedCount(data: AllData, stockId: string): number {
     .reduce((sum, m) => sum + (Number(m.qty) || 1), 0);
 }
 
+/** 今日から指定日の前日まで（inclusive なら当日も含む）の予定数。在庫がいつ尽きるかの判定に使う */
+export function plannedUntil(data: AllData, stockId: string, date: string, inclusive = true): number {
+  const t = today();
+  return data.menus
+    .filter((m) => m.stock_id === stockId && m.date >= t && (inclusive ? m.date <= date : m.date < date) && (m.eaten === 'planned' || !m.eaten))
+    .reduce((sum, m) => sum + (Number(m.qty) || 1), 0);
+}
+
 export function staleDays(data: AllData): number {
   const v = Number(data.settings.find((s) => s.key === 'stale_days')?.value);
   return v > 0 ? v : 7;
