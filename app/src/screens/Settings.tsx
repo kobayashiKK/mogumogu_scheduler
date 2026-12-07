@@ -5,6 +5,7 @@ import { newId } from '../lib/ids';
 import { staleDays } from '../lib/model';
 import { store, useStore } from '../lib/store';
 import { PHASES, weaningPhase, type WeaningPhase } from '../lib/prompt';
+import { ReportSheet } from './Report';
 import { RulesSettings } from './RulesSettings';
 
 export function Settings() {
@@ -15,6 +16,7 @@ export function Settings() {
   const [mcDate, setMcDate] = useState(today());
   const [mcCount, setMcCount] = useState(2);
   const [confirmOut, setConfirmOut] = useState(false);
+  const [reportOpen, setReportOpen] = useState(false);
   const [userName, setUserName] = useState(conn?.user ?? '');
 
   const history = [...data.meal_counts].sort((a, b) => a.start_date.localeCompare(b.start_date));
@@ -84,6 +86,9 @@ export function Settings() {
 
       <RulesSettings />
 
+      <div className="sec">きろく</div>
+      <button className="btn btn-sec" style={{ width: '100%' }} onClick={() => setReportOpen(true)}>📖 食べたもののきろくを PDF にする</button>
+
       <div className="sec">利用者</div>
       <div className="kv">
         <span>名前（更新者として記録）</span>
@@ -100,8 +105,9 @@ export function Settings() {
         <button className="btn btn-sec" onClick={() => store.reload(false)}>最新を読み込む</button>
         <button className="btn btn-danger" onClick={() => setConfirmOut(true)}>接続を解除</button>
       </div>
-      <p className="muted" style={{ marginTop: 16 }}>もぐもぐスケジューラー v1.1</p>
+      <p className="muted" style={{ marginTop: 16 }}>もぐもぐスケジューラー v1.2</p>
 
+      {reportOpen && <ReportSheet onClose={() => setReportOpen(false)} />}
       {addOpen && (
         <Dialog onClose={() => setAddOpen(false)}>
           <h2>食事回数の切替を追加</h2>

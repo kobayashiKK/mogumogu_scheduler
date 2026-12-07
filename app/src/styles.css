@@ -186,3 +186,93 @@ input, select, textarea { font: inherit; font-size: 16px; color: #333; }
 .alerts.acked { margin-top: 10px; }
 .alerts .ack-h { background: none; padding: 0 2px; margin-top: 0; color: #888; font-size: 12px; }
 .alerts .a-done { background: #f1f1f1; color: #777; }
+
+/* ───────── きろく PDF（たべものずかん）───────── */
+.rp-root { position: fixed; inset: 0; z-index: 200; overflow: auto; background: #e9e4dc; -webkit-overflow-scrolling: touch; }
+.rp-bar { position: sticky; top: 0; z-index: 1; display: flex; gap: 8px; justify-content: space-between; padding: calc(env(safe-area-inset-top) + 8px) 10px 8px; background: #fffdf9; box-shadow: 0 1px 4px rgba(0,0,0,.1); }
+.rp-bar .btn { flex: none; padding: 8px 16px; }
+.rp-hint { font-size: 12px; color: #6b5a4a; padding: 8px 12px 0; line-height: 1.5; max-width: 794px; margin: 0 auto; }
+.rp-pages { padding: 10px; width: 794px; box-sizing: content-box; margin: 0 auto; }
+.rp-page {
+  width: 794px; min-height: 1123px; box-sizing: border-box; padding: 60px 56px 50px; margin-bottom: 14px; position: relative; overflow: hidden;
+  background: #fffdf8; box-shadow: 0 3px 12px rgba(0,0,0,.14); color: #4a3b2f;
+  font-family: "Hiragino Maru Gothic ProN", "Hiragino Sans", "Noto Sans JP", sans-serif;
+  -webkit-print-color-adjust: exact; print-color-adjust: exact;
+}
+.rp-page .n-carb { background: #fff1bf; border-color: #e8c34a; } .rp-page .n-protein { background: #ffd9d6; border-color: #e57368; }
+.rp-page .n-vitamin { background: #d8f0d4; border-color: #6cb563; } .rp-page .n-other { background: #f1f1f1; border-color: #bbb; }
+.rp-h { font-size: 30px; color: #ff7a33; letter-spacing: .06em; margin: 0; }
+.rp-range { font-size: 15px; color: #8a7766; margin: 6px 0 24px; }
+/* 表紙 */
+.rp-cover { text-align: center; padding-top: 150px; height: 1122px; }
+.rp-cover h1 { font-size: 50px; color: #ff7a33; letter-spacing: .1em; margin: 0; }
+.rp-sub { font-size: 20px; margin: 10px 0 0; color: #6b5a4a; }
+.rp-cover .rp-range { font-size: 17px; margin-top: 10px; }
+.rp-confetti i { position: absolute; width: 26px; height: 26px; border-radius: 50%; opacity: .55; }
+.rp-confetti .c0 { background: #e8c34a; } .rp-confetti .c1 { background: #e57368; } .rp-confetti .c2 { background: #6cb563; }
+.rp-bowl { position: relative; width: 220px; height: 170px; margin: 40px auto 10px; }
+.rp-bowl .cup { position: absolute; bottom: 0; left: 0; right: 0; height: 100px; border-radius: 0 0 110px 110px; background: #ffd2b3; border: 3px solid #f0a274; border-top: none; }
+.rp-bowl .rice { position: absolute; bottom: 92px; left: 8px; right: 8px; height: 46px; border-radius: 110px 110px 8px 8px; background: #fffaf0; border: 3px solid #e8c34a; }
+.rp-bowl .steam { position: absolute; top: 0; width: 10px; height: 30px; border-radius: 6px; border-left: 4px solid #f0c6a8; transform: skewX(-12deg); }
+.rp-bowl .s1 { left: 76px; } .rp-bowl .s2 { left: 106px; top: -10px; } .rp-bowl .s3 { left: 136px; }
+.rp-big { font-size: 130px; font-weight: 800; color: #ff7a33; line-height: 1; margin-top: 20px; }
+.rp-big-u { font-size: 22px; color: #6b5a4a; margin: 6px 0 0; }
+.rp-bar3 { display: flex; height: 22px; border-radius: 11px; overflow: hidden; margin: 36px 80px 10px; }
+.rp-bar3 > div { border: none; }
+.rp-bar3 .n-carb { background: #e8c34a; } .rp-bar3 .n-protein { background: #e57368; } .rp-bar3 .n-vitamin { background: #6cb563; }
+.rp-legend { font-size: 14px; color: #7a6a5a; display: flex; justify-content: center; gap: 18px; }
+.rp-legend i { display: inline-block; width: 11px; height: 11px; border-radius: 50%; margin-right: 5px; border: 2px solid; vertical-align: -1px; }
+.rp-stats { display: flex; justify-content: center; gap: 16px; margin: 44px 0 0; }
+.rp-stats div { width: 150px; background: #fff1e6; border-radius: 18px; padding: 16px 6px; font-size: 15px; line-height: 1.4; }
+.rp-stats b { display: block; font-size: 40px; color: #ff7a33; line-height: 1.1; }
+.rp-alg { font-size: 14px; color: #8a7766; margin-top: 12px; }
+.rp-foot { position: absolute; bottom: 30px; left: 0; right: 0; font-size: 13px; color: #b5a595; }
+/* 年表 */
+.rp-tl { margin-left: 30px; border-left: 4px dotted #ffb98c; }
+.rp-mo { display: flex; gap: 14px; padding: 12px 0 16px; position: relative; break-inside: avoid; }
+.rp-mo::before { content: ""; position: absolute; left: -15px; top: 16px; width: 18px; height: 18px; border-radius: 50%; background: #ff7a33; border: 3px solid #fffdf8; }
+.rp-ml { width: 84px; flex: none; padding-left: 22px; font-weight: 700; font-size: 22px; line-height: 1.2; }
+.rp-ml em { display: block; font-style: normal; font-size: 12px; color: #8a7766; }
+.rp-ml small { display: block; font-size: 13px; color: #998; font-weight: 400; }
+.rp-mc { flex: 1; }
+.rp-pills { display: flex; flex-wrap: wrap; gap: 7px; }
+.rp-pill { border: 2px solid; border-radius: 999px; font-size: 16px; padding: 4px 13px; }
+.rp-none { color: #bbb; }
+.rp-ev { margin-top: 8px; font-size: 14px; color: #c25b00; background: #fff1e6; border-radius: 8px; padding: 5px 10px; display: inline-block; margin-right: 6px; }
+/* 一覧 */
+.rp-group { margin-top: 18px; }
+.rp-group h3 { font-size: 18px; display: flex; align-items: center; gap: 8px; margin: 0 0 10px; break-after: avoid; }
+.rp-group h3 i { width: 14px; height: 14px; border-radius: 50%; border: 3px solid; }
+.rp-group h3 small { color: #998; font-weight: 400; font-size: 14px; }
+.rp-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 9px; }
+.rp-card { border: 2px solid; border-radius: 14px; padding: 9px 9px 7px; position: relative; break-inside: avoid; min-height: 58px; }
+.rp-card .nm { font-weight: 700; font-size: 16px; line-height: 1.25; }
+.rp-card .dt { font-size: 12px; color: #7a6a5a; margin-top: 3px; }
+.rp-card .alg { display: inline-block; margin-left: 4px; font-size: 10px; padding: 0 5px; border-radius: 6px; background: #8d6fc9; color: #fff; }
+.rp-card .tag { position: absolute; top: -9px; right: -4px; font-size: 11px; padding: 1px 7px; border-radius: 8px; color: #fff; }
+.rp-card .lk { background: #ff7a33; } .rp-card .dk { background: #a08a73; } .rp-card .ng { background: #c0392b; }
+/* カレンダー */
+.rp-cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; }
+.rp-cal .wd { text-align: center; font-size: 13px; color: #998; }
+.rp-cal .cd { background: #fff; border: 1.5px solid #f0e4d6; border-radius: 10px; height: 104px; padding: 4px 6px; position: relative; box-sizing: border-box; }
+.rp-cal .cd.e { background: none; border: none; }
+.rp-cal .dn { font-weight: 700; font-size: 14px; }
+.rp-cal .dots { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 4px; }
+.rp-cal .dots i { width: 11px; height: 11px; border-radius: 50%; border-width: 2px; border-style: solid; box-sizing: border-box; }
+.rp-cal .nw { position: absolute; left: 4px; right: 4px; bottom: 4px; background: #ff7a33; color: #fff; font-size: 11px; border-radius: 6px; text-align: center; padding: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rp-days { margin-top: 18px; }
+.rp-day { display: flex; gap: 12px; border-top: 1.5px dashed #eadbca; padding: 6px 0; font-size: 13px; line-height: 1.55; break-inside: avoid; }
+.rp-day > b { color: #ff7a33; width: 44px; flex: none; }
+.rp-day .ml { margin-right: 14px; }
+.rp-day .nwt { color: #c25b00; font-weight: 700; }
+
+@media print {
+  @page { size: A4 portrait; margin: 14mm 0; }
+  html, body.rp-open { background: #fff !important; }
+  body.rp-open > #root, .rp-bar, .rp-hint { display: none !important; }
+  .rp-root { position: static; overflow: visible; background: none; }
+  .rp-pages { zoom: 1 !important; padding: 0; width: auto; }
+  .rp-page { margin: 0; box-shadow: none; break-after: page; min-height: 0; padding: 0 56px; background: none; }
+  .rp-cover { height: 266mm; padding-top: 110px; }
+  .rp-page:last-child { break-after: auto; }
+}

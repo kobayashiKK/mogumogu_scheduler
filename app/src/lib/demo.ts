@@ -55,6 +55,8 @@ function seed(): Db {
     ing('i_appl', 'りんご', 'vitamin'),
     ing('i_stra', 'いちご', 'vitamin', { status: 'untried' }),
   ];
+  // 食べたことのある食材に「はじめて食べた日」を入れておく（きろく PDF のサンプル用）
+  ingredients.filter((i) => i.status === 'tried').forEach((i, n) => { i.first_date = addDays(t, -150 + n * 6); });
   const st = (id: string, name: string, kind: string, ids: string, slots: string, amount: string, qty: string, made: number, unit = 'g') => ({
     id, name, kind, ingredient_ids: ids, slots, amount, unit, quantity: qty, made_date: addDays(t, -made),
     stage_index: '', active: 'TRUE', note: '', updated_at: 'seed', updated_by: 'demo',
@@ -87,6 +89,21 @@ function seed(): Db {
     mn(addDays(ws, 1), '1', 'staple', 's_udon'), mn(addDays(ws, 1), '1', 'main', 's_shir'), mn(addDays(ws, 1), '1', 'side', 's_onio'),
     mn(addDays(ws, 1), '2', 'staple', 's_kayu', '2'), mn(addDays(ws, 1), '2', 'side', 's_mix'), mn(addDays(ws, 1), '2', 'dessert', 's_kbana'),
   ];
+  // 過去 4 週間の食べた記録（きろく PDF のサンプル用）
+  const mains = ['s_tofu', 's_tai', 's_shir', 's_yolk', 's_tara'];
+  const sides = ['s_mix', 's_spin', 's_broc', 's_onio', 's_pump'];
+  for (let d = 28; d >= 1; d--) {
+    const date = addDays(t, -d);
+    if (date >= ws) continue;
+    const meals = d > 7 ? 1 : 2;
+    for (let m = 1; m <= meals; m++) {
+      const k = d * 2 + m;
+      for (const [slot, stock] of [['staple', 's_kayu'], ['main', mains[k % 5]], ['side', sides[(k * 3) % 5]]] as const) {
+        menus.push({ ...mn(date, String(m), slot, stock), eaten: k % 7 === 0 ? 'partial' : 'eaten' });
+      }
+      if (k % 3 === 0) menus.push({ ...mn(date, String(m), 'dessert', 's_bana'), eaten: 'eaten' });
+    }
+  }
   const settings = [
     { key: 'stale_days', value: '7', note: '', updated_at: 'seed', updated_by: 'demo' },
   ];

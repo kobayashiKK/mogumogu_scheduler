@@ -2,7 +2,7 @@
 import { useSyncExternalStore } from 'react';
 import { ApiError, createApi, type Api, type Connection } from './api';
 import { addDays, today, weekStart } from './dates';
-import type { AllData, Change, Conflict, RowBySheet, SheetName } from './types';
+import type { AllData, Change, Conflict, Menu, RowBySheet, SheetName } from './types';
 
 const CONN_KEY = 'mogumogu.conn';
 const CACHE_KEY = 'mogumogu.cache';
@@ -143,6 +143,18 @@ class Store {
     } catch (e) {
       this.set({ loading: false, error: errMsg(e) });
     }
+  }
+
+  /** 期間の献立を読む（画面の状態には入れない）。端末内の未保存の変更はこちらを優先する */
+  async fetchMenus(from: string, to: string): Promise<Menu[]> {
+    if (!this.api) return [];
+    const menus = await this.api.getMenus(from, to);
+    const local = new Map(this.state.data.menus.filter((m) => m.date >= from && m.date <= to).map((m) => [m.id, m]));
+    const loaded = this.state.loaded;
+    // 読込済みの範囲で端末から消えている献立は除く
+    const kept = menus.filter((m) => local.has(m.id) || !loaded || m.date < loaded.from || m.date > loaded.to);
+    const ids = new Set(kept.map((m) => m.id));
+    return [...kept.map((m) => local.get(m.id) ?? m), ...[...local.values()].filter((m) => !ids.has(m.id))];
   }
 
   /** 表示したい期間の献立が未読込なら追加で読む */
