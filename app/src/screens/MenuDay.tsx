@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import { Dialog, Sheet, StockChip } from '../components/ui';
-import { ackKey, nextAckRow, splitApproved } from '../lib/acks';
+import { ackKey, canApprove, nextAckRow, splitApproved } from '../lib/acks';
 import { autoPlace, type AutoResult } from '../lib/auto';
 import { dayChecks, newIngredientsOn, worstLevel, type Alert, type Ctx } from '../lib/checks';
 import { addDays, labelMD, parseDate, shortMD, today, weekDays, weekStart, DOW } from '../lib/dates';
@@ -219,7 +219,7 @@ export function MenuDay({ date, setDate }: { date: string; setDate: (d: string) 
               {alerts.map((a, i) => (
                 <div key={i} className={`ack-row ${a.level === 'err' ? 'a-err' : a.level === 'warn' ? 'a-warn' : 'a-info'}`}>
                   <span>{a.level === 'err' ? '× ' : a.level === 'warn' ? '! ' : 'i '}{a.msg}</span>
-                  <button className="ack-btn" onClick={() => approve(a, true)}>承認</button>
+                  {canApprove(a) && <button className="ack-btn" onClick={() => approve(a, true)}>承認</button>}
                 </div>
               ))}
             </div>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { approvedMsgs, nextAckRow, splitApproved } from './acks';
+import { approvedMsgs, canApprove, nextAckRow, splitApproved } from './acks';
 import type { Alert } from './checks';
 import type { AllData } from './types';
 
@@ -26,6 +26,16 @@ describe('1日チェックの承認', () => {
     const row = nextAckRow(d, '2026-12-08', 'b', true, [A('a'), A('b')])!;
     expect(JSON.parse(row.value)).toEqual(['a', 'b']);
     expect(row.updated_at).toBe('x');
+  });
+
+  it('在庫不足は承認できず、以前の承認があっても未承認のまま', () => {
+    const d = base();
+    const short: Alert = { level: 'warn', code: 'stock', msg: '在庫不足：x' };
+    const plan: Alert = { level: 'info', code: 'stock', msg: '作る予定：x' };
+    expect(canApprove(short)).toBe(false);
+    expect(canApprove(plan)).toBe(true);
+    d.settings.push({ key: 'ack:2026-12-08', value: JSON.stringify([short.msg]), note: '', updated_at: '', updated_by: '' });
+    expect(splitApproved(d, '2026-12-08', [short]).open).toEqual([short]);
   });
 
   it('壊れた値は無視する', () => {

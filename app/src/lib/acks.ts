@@ -18,10 +18,16 @@ export function approvedMsgs(data: AllData, date: string): Set<string> {
   }
 }
 
-/** 警告を「未承認」と「承認済み」に分ける */
+/** 承認できる警告か。在庫不足は作らないと解決しないので承認できない */
+export function canApprove(a: Alert): boolean {
+  return !(a.code === 'stock' && a.level === 'warn');
+}
+
+/** 警告を「未承認」と「承認済み」に分ける（承認できない警告は、以前の承認があっても未承認のまま） */
 export function splitApproved(data: AllData, date: string, alerts: Alert[]): { open: Alert[]; approved: Alert[] } {
   const ok = approvedMsgs(data, date);
-  return { open: alerts.filter((a) => !ok.has(a.msg)), approved: alerts.filter((a) => ok.has(a.msg)) };
+  const isOk = (a: Alert) => canApprove(a) && ok.has(a.msg);
+  return { open: alerts.filter((a) => !isOk(a)), approved: alerts.filter(isOk) };
 }
 
 /**
