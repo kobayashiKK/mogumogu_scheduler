@@ -242,3 +242,13 @@ describe('作るものリストの「足りなくなる日」', () => {
     }
   });
 });
+
+describe('まだ作っていないストック（仮）', () => {
+  it('食材なし、または作成日なしで在庫 0 なら仮', async () => {
+    const { isUnmade } = await import('./model');
+    expect(isUnmade(stock('a', ''))).toBe(true);
+    expect(isUnmade(stock('b', 'carrot', { made_date: '', quantity: '0' }))).toBe(true);
+    expect(isUnmade(stock('c', 'carrot', { made_date: '2026-12-01', quantity: '0' }))).toBe(false); // 作ったが使い切った
+    expect(isUnmade(stock('d', 'carrot', { made_date: '', quantity: '2' }))).toBe(false);
+  });
+});

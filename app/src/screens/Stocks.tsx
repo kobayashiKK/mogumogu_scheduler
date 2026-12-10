@@ -3,7 +3,7 @@ import { Dialog, IngredientPill, Radio, Sheet } from '../components/ui';
 import { addDays, labelMD, today } from '../lib/dates';
 import { newId } from '../lib/ids';
 import {
-  amountLabel, ingredientMap, isDraft, isTrue, madeInfo, plannedCount, shortageDate, staleDays, stockIngredients, stockTags,
+  amountLabel, ingredientMap, isDraft, isTrue, isUnmade, madeInfo, plannedCount, shortageDate, staleDays, stockIngredients, stockTags,
 } from '../lib/model';
 import { useNav } from '../lib/nav';
 import { store, useStore } from '../lib/store';
@@ -46,8 +46,8 @@ export function StockList() {
   const toMake = data.stocks
     .map((s) => {
       const need = plannedCount(data, s.id) - (Number(s.quantity) || 0);
-      // 仮ストックは最初の予定の日、それ以外は在庫が尽きて足りなくなる最初の日
-      const first = need <= 0 ? undefined : isDraft(s)
+      // 仮ストック（まだ作っていないもの）は最初の予定の日、それ以外は在庫が尽きて足りなくなる最初の日
+      const first = need <= 0 ? undefined : isUnmade(s)
         ? data.menus.filter((m) => m.stock_id === s.id && m.date >= t0 && (m.eaten === 'planned' || !m.eaten)).map((m) => m.date).sort()[0]
         : shortageDate(data, s.id);
       return { s, need, first };
@@ -72,8 +72,8 @@ export function StockList() {
         {toMake.map(({ s, need, first }) => (
           <div className="kv" key={s.id}>
             <span>
-              {s.name}{isDraft(s) && <span className="tag t-draft">仮</span>} <b className="neg">あと{need}個</b>
-              {first && <><br /><small className="muted">{isDraft(s) ? '最初の予定' : '足りなくなる日'} {labelMD(first)}{first <= addDays(t0, 1) ? '（もうすぐ）' : ''}</small></>}
+              {s.name}{isUnmade(s) && <span className="tag t-draft">仮</span>} <b className="neg">あと{need}個</b>
+              {first && <><br /><small className="muted">{isUnmade(s) ? '最初の予定' : '足りなくなる日'} {labelMD(first)}{first <= addDays(t0, 1) ? '（もうすぐ）' : ''}</small></>}
             </span>
             {isDraft(s)
               ? <button className="btn btn-sec" style={{ padding: '4px 10px' }} onClick={() => nav.go({ tab: 'stocks', edit: s.id })}>食材を登録</button>
@@ -101,7 +101,7 @@ export function StockList() {
           <div className="card" key={s.id} style={inactive ? { opacity: 0.5 } : remain < 0 ? { borderColor: '#e57368' } : undefined}>
             <button className="t" style={{ width: '100%', textAlign: 'left' }} onClick={() => nav.go({ tab: 'stocks', edit: s.id })}>
               <b>{s.name}</b>
-              {isDraft(s) && <span className="tag t-draft">仮</span>}
+              {isUnmade(s) && <span className="tag t-draft">仮</span>}
               {t.isNew && <span className="tag t-new">NEW</span>}
               {t.allergens.filter((a) => a !== '魚').map((a) => <span key={a} className="tag t-alg">{a}</span>)}
               <span className={`kind k-${s.kind}`}>{KIND_LABEL[s.kind] ?? s.kind}</span>

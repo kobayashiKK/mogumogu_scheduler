@@ -142,3 +142,8 @@ export function amountLabel(stock: Stock, qty = 1): string {
 export function isDraft(s: Stock): boolean {
   return !s.ingredient_ids;
 }
+
+/** まだ作っていない「作る予定」のストック（仮ストック、または作成日がなく在庫 0 のもの）。「仮」と表示する */
+export function isUnmade(s: Stock): boolean {
+  return isDraft(s) || (!s.made_date && (Number(s.quantity) || 0) <= 0);
+}
