@@ -12,6 +12,7 @@
 | `gas/Code.gs` | スプレッドシートに貼る Apps Script（シート作成・初期データ・JSON API） |
 | `docs/basic-design.md` | 基本設計書（画面・データ・チェック仕様・フェーズ表）。**仕様を変えたらここも直す** |
 | `docs/test-spec.md` | テスト仕様書（自動テストの一覧と、手で確かめる画面）。**テストを足したらここも直す** |
+| `docs/blueprint/` | この構成でほかのアプリを作るための資料（システム体系・Claude への指示文・CLAUDE.md ひな形・汎用 Code.gs） |
 | `docs/setup-gas.md` | スプレッドシート／GAS／Pages のセットアップ手順・データ取り込み手順 |
 | `docs/mockups/`, `docs/images/` | 画面モック（HTML と PNG） |
 | `.github/workflows/deploy.yml` | main への push（`app/**` の変更）で test → build → Pages に公開 |
