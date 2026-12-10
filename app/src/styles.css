@@ -289,3 +289,8 @@ input, select, textarea { font: inherit; font-size: 16px; color: #333; }
 .batch-row .in:first-child { flex: 1; }
 .batch-row .in:nth-child(2) { width: 56px; text-align: right; }
 .made-btn { margin-left: 8px; font-size: 12px; padding: 3px 10px; border-radius: 999px; border: 1px solid #ff9f68; color: #c25b00; background: #fff6ef; }
+
+/* iPhone の日付入力が枠からはみ出さないように（Safari は日付入力に独自の最小幅と中央寄せがある） */
+input[type="date"].in { -webkit-appearance: none; appearance: none; min-width: 0; max-width: 100%; display: block; min-height: 38px; line-height: 1.3; }
+input[type="date"].in::-webkit-date-and-time-value { text-align: left; }
+.batch-row input[type="date"].in { width: auto; flex: 1; }
