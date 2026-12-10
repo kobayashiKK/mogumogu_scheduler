@@ -3,7 +3,7 @@ import { Dialog, IngredientPill, Radio, Sheet } from '../components/ui';
 import { addDays, labelMD, today } from '../lib/dates';
 import { newId } from '../lib/ids';
 import {
-  amountLabel, ingredientMap, isDraft, isTrue, madeInfo, plannedCount, staleDays, stockIngredients, stockTags,
+  amountLabel, ingredientMap, isDraft, isTrue, madeInfo, plannedCount, shortageDate, staleDays, stockIngredients, stockTags,
 } from '../lib/model';
 import { useNav } from '../lib/nav';
 import { store, useStore } from '../lib/store';
@@ -46,9 +46,8 @@ export function StockList() {
   const toMake = data.stocks
     .map((s) => {
       const need = plannedCount(data, s.id) - (Number(s.quantity) || 0);
-      const first = data.menus
-        .filter((m) => m.stock_id === s.id && m.date >= t0 && (m.eaten === 'planned' || !m.eaten))
-        .map((m) => m.date).sort()[0];
+      // 在庫が尽きて、このストックが足りなくなる最初の日
+      const first = need > 0 ? shortageDate(data, s.id) : undefined;
       return { s, need, first };
     })
     .filter((r) => r.need > 0)
@@ -72,7 +71,7 @@ export function StockList() {
           <div className="kv" key={s.id}>
             <span>
               {s.name}{isDraft(s) && <span className="tag t-draft">仮</span>} <b className="neg">あと{need}個</b>
-              {first && <><br /><small className="muted">最初の予定 {labelMD(first)}{first <= addDays(t0, 1) ? '（もうすぐ）' : ''}</small></>}
+              {first && <><br /><small className="muted">足りなくなる日 {labelMD(first)}{first <= addDays(t0, 1) ? '（もうすぐ）' : ''}</small></>}
             </span>
             {isDraft(s)
               ? <button className="btn btn-sec" style={{ padding: '4px 10px' }} onClick={() => nav.go({ tab: 'stocks', edit: s.id })}>食材を登録</button>

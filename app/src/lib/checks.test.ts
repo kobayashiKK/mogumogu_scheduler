@@ -218,3 +218,27 @@ describe('在庫が尽きたあとの予定だけに在庫不足を出す', () =
     }
   });
 });
+
+describe('作るものリストの「足りなくなる日」', () => {
+  it('在庫を予定の順に使い、尽きた予定の日を返す', async () => {
+    const { vi } = await import('vitest');
+    const { shortageDate } = await import('./model');
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 6, 9));
+    try {
+      const two = { stocks: [stock('s_two', 'carrot', { quantity: '2' })] };
+      const d = fixture([
+        menu('2026-12-12', 1, 'side', 's_two'),
+        menu('2026-12-07', 2, 'side', 's_two'),
+        menu('2026-12-07', 1, 'side', 's_two'),
+        menu('2026-12-05', 1, 'side', 's_two'), // 過去の予定は数えない
+      ], two);
+      expect(shortageDate(d, 's_two')).toBe('2026-12-12');
+      d.menus.pop();
+      d.menus.pop();
+      expect(shortageDate(d, 's_two')).toBeUndefined();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});

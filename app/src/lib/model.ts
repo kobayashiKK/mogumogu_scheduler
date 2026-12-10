@@ -102,6 +102,20 @@ export function plannedUntil(data: AllData, stockId: string, date: string, inclu
     .reduce((sum, m) => sum + (Number(m.qty) || 1), 0);
 }
 
+/** 今の在庫では足りなくなる最初の日（予定を日付・回の順に在庫から割り当て、尽きた予定の日）。足りていれば undefined */
+export function shortageDate(data: AllData, stockId: string): string | undefined {
+  const t = today();
+  let left = Number(data.stocks.find((s) => s.id === stockId)?.quantity) || 0;
+  const menus = data.menus
+    .filter((m) => m.stock_id === stockId && m.date >= t && (m.eaten === 'planned' || !m.eaten))
+    .sort((a, b) => a.date.localeCompare(b.date) || Number(a.meal_no) - Number(b.meal_no));
+  for (const m of menus) {
+    left -= Number(m.qty) || 1;
+    if (left < 0) return m.date;
+  }
+  return undefined;
+}
+
 export function staleDays(data: AllData): number {
   const v = Number(data.settings.find((s) => s.key === 'stale_days')?.value);
   return v > 0 ? v : 7;
