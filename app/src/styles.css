@@ -279,3 +279,6 @@ input, select, textarea { font: inherit; font-size: 16px; color: #333; }
 
 /* 献立：今日に戻る */
 .today-btn { margin-left: 8px; font-size: 12px; font-weight: normal; padding: 3px 10px; border-radius: 999px; border: 1px solid #ff9f68; color: #c25b00; background: #fff6ef; vertical-align: 1px; }
+
+/* 献立：その日の食事回数（タップで変更） */
+.meals-btn { font-size: 12px; padding: 4px 12px; border-radius: 14px; border: 1px solid #ff9f68; color: #c25b00; background: #fff; }

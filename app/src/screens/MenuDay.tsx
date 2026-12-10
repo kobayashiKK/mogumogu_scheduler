@@ -146,11 +146,7 @@ export function MenuDay({ date, setDate }: { date: string; setDate: (d: string) 
             ? <span className="muted">　今日</span>
             : <button className="today-btn" onClick={() => go(t)}>今日に戻る</button>}
         </b>
-        <span className="seg">
-          {[1, 2, 3].map((c) => (
-            <button key={c} className={c === n ? 'on' : ''} onClick={() => c !== n && setCountChange(c)}>{c}回食</button>
-          ))}
-        </span>
+        <button className="meals-btn" aria-label="食事回数を変更" onClick={() => setCountChange(n)}>{n}回食 ▾</button>
       </div>
 
       {suggestions.length > 0 && (
@@ -259,11 +255,16 @@ export function MenuDay({ date, setDate }: { date: string; setDate: (d: string) 
       {countChange && (
         <Dialog onClose={() => setCountChange(null)}>
           <h2>食事回数の変更</h2>
-          <p>{labelMD(date)} 以降を <b>{countChange}回食</b> にしますか？</p>
-          <p className="muted" style={{ marginTop: 6 }}>この日より前の献立はそのまま。履歴は設定画面で確認・削除できます。</p>
+          <p>{labelMD(date)} 以降の回数（今は <b>{n}回食</b>）</p>
+          <div className="radio" style={{ marginTop: 10 }}>
+            {[1, 2, 3].map((c) => (
+              <button key={c} className={c === countChange ? 'on' : ''} onClick={() => setCountChange(c)}>{c}回食</button>
+            ))}
+          </div>
+          <p className="muted" style={{ marginTop: 8 }}>この日より前の献立はそのまま。履歴は設定画面で確認・削除できます。</p>
           <div className="btnrow">
             <button className="btn btn-sec" onClick={() => setCountChange(null)}>やめる</button>
-            <button className="btn btn-pri" onClick={() => applyCount(countChange)}>変更する</button>
+            <button className="btn btn-pri" disabled={countChange === n} onClick={() => applyCount(countChange)}>変更する</button>
           </div>
         </Dialog>
       )}
