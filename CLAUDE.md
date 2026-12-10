@@ -11,6 +11,7 @@
 | `app/` | アプリ本体（Vite 8 + React 19 + TypeScript 7、外部ライブラリなし） |
 | `gas/Code.gs` | スプレッドシートに貼る Apps Script（シート作成・初期データ・JSON API） |
 | `docs/basic-design.md` | 基本設計書（画面・データ・チェック仕様・フェーズ表）。**仕様を変えたらここも直す** |
+| `docs/test-spec.md` | テスト仕様書（自動テストの一覧と、手で確かめる画面）。**テストを足したらここも直す** |
 | `docs/setup-gas.md` | スプレッドシート／GAS／Pages のセットアップ手順・データ取り込み手順 |
 | `docs/mockups/`, `docs/images/` | 画面モック（HTML と PNG） |
 | `.github/workflows/deploy.yml` | main への push（`app/**` の変更）で test → build → Pages に公開 |
@@ -59,7 +60,7 @@ npx tsc --noEmit # 型チェックだけ
 - UI の文言・コメント・コミットメッセージは日本語。スマホ（幅 390px 前後）での見え方を優先する。
 - 一人で開発しているので main に直接マージして push してよい（作業ブランチで作業 → main に fast-forward）。
 - **公開リポジトリなので、次はコミットしない**: スプレッドシートの URL、GAS の Web アプリ URL、合言葉（APP_TOKEN）、子どもの日付などの個人データ（ぴよろぐの記録・食事回数の開始日など）。取り込み用の TSV などはリポジトリの外で渡す。
-- ロジックを変えたら `lib/*.test.ts` にテストを足す。`today()` に依存するテストは `vi.useFakeTimers()` + `vi.setSystemTime()` で日付を固定する。
+- ロジックを変えたら `lib/*.test.ts` にテストを足し、`docs/test-spec.md` の表も直す。`today()` に依存するテストは `vi.useFakeTimers()` + `vi.setSystemTime()` で日付を固定する。
 - 変更後は `npm test` と `npm run build` を通してから push。push 後は Actions の成功を確認する。
 
 ## 今後の候補（未着手）
