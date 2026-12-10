@@ -140,7 +140,12 @@ export function MenuDay({ date, setDate }: { date: string; setDate: (d: string) 
         })}
       </div>
       <div className="daynav" style={{ margin: '6px 0 8px' }}>
-        <b>{labelMD(date)}{date === t && <span className="muted">　今日</span>}</b>
+        <b>
+          {labelMD(date)}
+          {date === t
+            ? <span className="muted">　今日</span>
+            : <button className="today-btn" onClick={() => go(t)}>今日に戻る</button>}
+        </b>
         <span className="seg">
           {[1, 2, 3].map((c) => (
             <button key={c} className={c === n ? 'on' : ''} onClick={() => c !== n && setCountChange(c)}>{c}回食</button>
