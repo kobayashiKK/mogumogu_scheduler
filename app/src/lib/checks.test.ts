@@ -171,8 +171,17 @@ describe('applyRecords', () => {
   });
   it('段階を3回クリアしたら次の段階を提案', () => {
     const ms = ['2026-12-01', '2026-12-03', '2026-12-05'].map((dt) => menu(dt, 1, 'main', 's_yolk', { stage_index: '0', eaten: 'eaten', reaction: 'none' }));
-    const s = stageSuggestions(makeCtx(fixture(ms)));
+    // 段階の機能が停止中（既定）なら提案しない
+    expect(stageSuggestions(makeCtx(fixture(ms)))).toEqual([]);
+    const on = { settings: [{ key: 'stages_enabled', value: 'TRUE', note: '', updated_at: '', updated_by: '' }] };
+    const s = stageSuggestions(makeCtx(fixture(ms, on)));
     expect(s.map((x) => `${x.ing.id}:${x.current}->${x.next}`)).toEqual(['yolk:a->b']);
+  });
+  it('段階の飛ばし（C9）は段階の機能を使うときだけ', () => {
+    const ms = [menu('2026-12-08', 1, 'main', 's_yolk', { stage_index: '2' })];
+    expect(codes(fixture(ms), '2026-12-08')).not.toContain('warn:stage');
+    const on = { settings: [{ key: 'stages_enabled', value: 'TRUE', note: '', updated_at: '', updated_by: '' }] };
+    expect(codes(fixture(ms, on), '2026-12-08')).toContain('warn:stage');
   });
 });
 

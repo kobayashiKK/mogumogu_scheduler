@@ -2,7 +2,7 @@
 import type { Ctx } from './checks';
 import { menuIngredients, newFoodDates } from './checks';
 import { stockIngredients } from './model';
-import { parseStages, stageAdvanceCount } from './rules';
+import { parseStages, stageAdvanceCount, stagesEnabled } from './rules';
 import type { Ingredient, Menu, Stock } from './types';
 
 export type Eaten = Menu['eaten'];
@@ -60,6 +60,7 @@ export interface StageSuggestion {
 
 /** 今の段階を規定回数クリアした食材 */
 export function stageSuggestions(ctx: Ctx): StageSuggestion[] {
+  if (!stagesEnabled(ctx.data)) return [];
   const need = stageAdvanceCount(ctx.data);
   const out: StageSuggestion[] = [];
   for (const i of ctx.data.ingredients) {

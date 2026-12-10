@@ -7,7 +7,7 @@ import { addDays, labelMD, parseDate, shortMD, today, weekDays, weekStart, DOW }
 import { newId } from '../lib/ids';
 import { amountLabel, isTrue, mealNutrition, mealsPerDay, menusOf, stockIngredients } from '../lib/model';
 import { stageSuggestions } from '../lib/record';
-import { parseStages } from '../lib/rules';
+import { parseStages, stagesEnabled } from '../lib/rules';
 import { store, useStore } from '../lib/store';
 import type { Menu, Slot } from '../lib/types';
 import { SLOTS } from '../lib/types';
@@ -28,18 +28,6 @@ export function dayMark(ctx: Ctx, nfd: Map<string, string>, date: string): { mar
   const alerts = splitApproved(ctx.data, date, dayChecks(ctx, date, nfd)).open;
   const w = worstLevel(alerts);
   return { ...(w ? MARK[w] : { mark: '○', cls: 'dot-ok' }), alerts };
-}
-
-/** 献立に表示する段階（短く） */
-export function stageLabel(ctx: Ctx, m: Menu): string {
-  if (m.stage_index === '') return '';
-  const s = ctx.stocks.get(m.stock_id);
-  if (!s) return '';
-  for (const i of stockIngredients(s, ctx.ings)) {
-    const st = parseStages(i.stages);
-    if (st.length) return st[Number(m.stage_index)] ?? '';
-  }
-  return '';
 }
 
 export function MenuDay({ date, setDate }: { date: string; setDate: (d: string) => void }) {
@@ -197,7 +185,7 @@ export function MenuDay({ date, setDate }: { date: string; setDate: (d: string) 
                       const isNew = stockIngredients(st, ctx.ings).some((i) => news.has(i.id));
                       return (
                         <StockChip key={it.id} stock={st} ings={ctx.ings} qty={Number(it.qty) || 1} isNew={isNew}
-                          stage={stageLabel(ctx, it)} auto={it.source === 'auto'} locked={isTrue(it.locked)} eaten={it.eaten}
+                          auto={it.source === 'auto'} locked={isTrue(it.locked)} eaten={it.eaten}
                           onClick={() => setChipTarget(it)} />
                       );
                     })}
@@ -317,7 +305,7 @@ function ChipSheet({ menu, onClose }: { menu: Menu; onClose: () => void }) {
   const [qty, setQty] = useState(Number(menu.qty) || 1);
   const [locked, setLocked] = useState(isTrue(menu.locked));
   const slotLabel = SLOTS.find((s) => s.key === menu.slot)?.label;
-  const stageIng = stock ? stockIngredients(stock, ctx.ings).find((i) => parseStages(i.stages).length) : undefined;
+  const stageIng = stock && stagesEnabled(data) ? stockIngredients(stock, ctx.ings).find((i) => parseStages(i.stages).length) : undefined;
   const stages = stageIng ? parseStages(stageIng.stages) : [];
   const [stage, setStage] = useState(menu.stage_index);
 

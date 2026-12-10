@@ -3,7 +3,7 @@ import { addDays, labelMD } from './dates';
 import {
   amountLabel, ingredientMap, isDraft, isTrue, mealsPerDay, plannedUntil, stockIngredients, stockMap,
 } from './model';
-import { newFoodRules, parseStages, periodicRules, WEEKDAY_KEYS, type DayRule } from './rules';
+import { newFoodRules, parseStages, periodicRules, stagesEnabled, WEEKDAY_KEYS, type DayRule } from './rules';
 import type { AllData, Ingredient, Nutrition, Slot } from './types';
 import { ALLERGEN_LABEL, NUTRITION_LABEL, SLOTS } from './types';
 
@@ -58,8 +58,8 @@ function slotNames(slots: string): string {
   return s.length ? s.join('・') : '指定なし';
 }
 
-function ingLabel(i: Ingredient): string {
-  const stages = parseStages(i.stages);
+function ingLabel(i: Ingredient, withStage: boolean): string {
+  const stages = withStage ? parseStages(i.stages) : [];
   const stage = stages.length ? `［今の段階：${stages[Math.min(Number(i.stage_index) || 0, stages.length - 1)]}］` : '';
   return `${i.name}${i.status === 'watching' ? '（様子見中）' : ''}${stage}`;
 }
@@ -150,14 +150,15 @@ export function buildPrompt(data: AllData, o: PromptOptions): string {
 
   // 食材
   const known = data.ingredients.filter((i) => i.status === 'tried' || i.status === 'watching');
+  const stg = stagesEnabled(data);
   L.push('');
   L.push('## 食べたことのある食材');
   for (const n of NUT_ORDER) {
     const list = known.filter((i) => i.nutrition === n);
-    if (list.length) L.push(`- ${NUTRITION_LABEL[n]}：${list.map(ingLabel).join('、')}`);
+    if (list.length) L.push(`- ${NUTRITION_LABEL[n]}：${list.map((i) => ingLabel(i, stg)).join('、')}`);
   }
   const other = known.filter((i) => !i.nutrition);
-  if (other.length) L.push(`- その他：${other.map(ingLabel).join('、')}`);
+  if (other.length) L.push(`- その他：${other.map((i) => ingLabel(i, stg)).join('、')}`);
   L.push('※［今の段階］がある食材は、その段階の量・形で使ってください。');
 
   if (o.newFood) {

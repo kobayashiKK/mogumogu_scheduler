@@ -43,7 +43,7 @@ export function Tags({ stock, ings, isNew }: { stock: Stock; ings: Map<string, I
 }
 
 export function StockChip({
-  stock, ings, qty, onClick, small, isNew, stage, auto, locked, eaten,
+  stock, ings, qty, onClick, small, isNew, auto, locked, eaten,
 }: {
   stock: Stock;
   ings: Map<string, Ingredient>;
@@ -51,7 +51,6 @@ export function StockChip({
   onClick?: () => void;
   small?: boolean;
   isNew?: boolean;
-  stage?: string;
   auto?: boolean;
   locked?: boolean;
   eaten?: string;
@@ -72,7 +71,6 @@ export function StockChip({
       {eaten === 'eaten' && <span className="tag t-ok">✓</span>}
       {eaten === 'partial' && <span className="tag t-ok">△</span>}
       {stock.name} <Tags stock={stock} ings={ings} isNew={showNew} />
-      {stage && <span className="tag t-stage">{stage}</span>}
       {auto && <span className="tag t-auto">自動</span>}
       {locked && <span className="tag t-gray">固定</span>}
       {qty !== undefined && <small>{amountLabel(stock, qty)}</small>}

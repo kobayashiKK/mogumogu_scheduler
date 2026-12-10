@@ -30,7 +30,10 @@ function data(): AllData {
     ],
     menus: [menu('m1', '2026-12-08', 's_carrot')],
     meal_counts: [{ id: 'mc', start_date: '2026-11-01', meals_per_day: '2', note: '', updated_at: 'x', updated_by: '' }],
-    settings: [{ key: 'weaning_phase', value: 'late', note: '', updated_at: 'x', updated_by: '' }],
+    settings: [
+      { key: 'weaning_phase', value: 'late', note: '', updated_at: 'x', updated_by: '' },
+      { key: 'stages_enabled', value: 'TRUE', note: '', updated_at: 'x', updated_by: '' },
+    ],
   };
 }
 

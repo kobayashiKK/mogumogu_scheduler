@@ -73,6 +73,11 @@ export function newFoodRules(data: AllData): NewFoodRules {
   };
 }
 
+/** 段階（量のステップアップ）の機能を使うか。settings の stages_enabled が 'TRUE' のときだけ（既定は停止中） */
+export function stagesEnabled(data: AllData): boolean {
+  return String(data.settings.find((s) => s.key === 'stages_enabled')?.value).toUpperCase() === 'TRUE';
+}
+
 export function stageAdvanceCount(data: AllData): number {
   const v = Number(data.settings.find((s) => s.key === 'stage_advance_count')?.value);
   return v > 0 ? v : 3;

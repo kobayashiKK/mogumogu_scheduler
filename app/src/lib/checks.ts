@@ -1,7 +1,7 @@
 // 献立チェック（Phase 2）。日付ごとに警告・エラーの一覧を作る。
 import { addDays, parseDate, today } from './dates';
 import { ingredientMap, isTrue, mealsPerDay, plannedUntil, stockIngredients, stockMap, stockNutritions } from './model';
-import { newFoodRules, parseStages, WEEKDAY_KEYS } from './rules';
+import { newFoodRules, parseStages, stagesEnabled, WEEKDAY_KEYS } from './rules';
 import type { AllData, Ingredient, Menu, Nutrition, Stock } from './types';
 import { NUTRITION_LABEL } from './types';
 
@@ -166,8 +166,8 @@ export function dayChecks(ctx: Ctx, date: string, nfd = newFoodDates(ctx)): Aler
     out.push({ level: 'warn', code: 'iron', msg: '鉄分を含む食材がありません（ほうれん草・小松菜・きなこ・卵黄など）' });
   }
 
-  // C9 段階の飛ばし
-  for (const m of menus) {
+  // C9 段階の飛ばし（段階の機能を使うときだけ）
+  for (const m of stagesEnabled(ctx.data) ? menus : []) {
     if (m.stage_index === '') continue;
     for (const i of menuIngredients(ctx, m)) {
       const stages = parseStages(i.stages);

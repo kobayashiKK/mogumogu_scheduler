@@ -1,7 +1,9 @@
-import { newFoodRules, periodicRules, stageAdvanceCount, WEEKDAY_KEYS, type DayRule, type NewFoodRules, type PeriodicRule } from '../lib/rules';
+import { newFoodRules, periodicRules, stageAdvanceCount, stagesEnabled, WEEKDAY_KEYS, type DayRule, type NewFoodRules, type PeriodicRule } from '../lib/rules';
 import { store, useStore } from '../lib/store';
 import type { Slot } from '../lib/types';
 import { SLOTS } from '../lib/types';
+
+const STAGES_NOTE = '段階（量のステップアップ）の機能を使うか TRUE / FALSE';
 
 function saveSetting(key: string, value: string, note: string) {
   const cur = store.getState().data.settings.find((s) => s.key === key);
@@ -27,6 +29,7 @@ export function RulesSettings() {
   const rules = periodicRules(data);
   const nf = newFoodRules(data);
   const adv = stageAdvanceCount(data);
+  const stg = stagesEnabled(data);
 
   const setRule = (i: number, patch: Partial<PeriodicRule>) => {
     const next = rules.map((r, j) => (j === i ? { ...r, ...patch } : r));
@@ -94,11 +97,20 @@ export function RulesSettings() {
         <Stepper value={nf.meal_no} min={1} onChange={(v) => setNf({ meal_no: Math.min(3, v) })} unit="回目" />
       </div>
 
-      <div className="sec">段階</div>
-      <div className="kv">
-        <span>次の段階を提案するまでの回数</span>
-        <Stepper value={adv} min={1} onChange={(v) => saveSetting('stage_advance_count', String(v), '同じ段階を何回クリアしたら次段階を提案するか')} unit="回" />
+      <div className="sec">段階（量のステップアップ）</div>
+      <div className="radio">
+        <button className={stg ? 'on' : ''} onClick={() => !stg && saveSetting('stages_enabled', 'TRUE', STAGES_NOTE)}>使う</button>
+        <button className={!stg ? 'on' : ''} onClick={() => stg && saveSetting('stages_enabled', 'FALSE', STAGES_NOTE)}>使わない</button>
       </div>
+      <p className="muted" style={{ marginTop: 4 }}>
+        {stg ? '献立カードの段階の選択・次の段階の提案・段階チェックが使えます' : '停止中です。食材の段階のデータは残っているので、「使う」にすればすぐ元に戻ります'}
+      </p>
+      {stg && (
+        <div className="kv">
+          <span>次の段階を提案するまでの回数</span>
+          <Stepper value={adv} min={1} onChange={(v) => saveSetting('stage_advance_count', String(v), '同じ段階を何回クリアしたら次段階を提案するか')} unit="回" />
+        </div>
+      )}
     </>
   );
 }

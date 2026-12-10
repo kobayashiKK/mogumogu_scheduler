@@ -3,6 +3,7 @@ import { Dialog, Radio } from '../components/ui';
 import { shortMD } from '../lib/dates';
 import { newId } from '../lib/ids';
 import { isTrue, nutritionStyle } from '../lib/model';
+import { stagesEnabled } from '../lib/rules';
 import { useNav } from '../lib/nav';
 import { store, useStore } from '../lib/store';
 import type { Ingredient } from '../lib/types';
@@ -168,7 +169,7 @@ export function IngredientForm({ id }: { id: string }) {
         <input id="inote" className="in" value={f.note} onChange={(e) => set('note', e.target.value)} />
       </div>
 
-      {stages.length > 0 && (
+      {stages.length > 0 && stagesEnabled(data) && (
         <>
           <div className="sec">段階（量のステップアップ）</div>
           {stages.map((st, i) => (

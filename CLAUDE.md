@@ -36,7 +36,7 @@ npx tsc --noEmit # 型チェックだけ
   - `store.ts` — 状態管理（`useStore`）。編集は `store.upsert/remove` で pending（キー `sheet:id`）に溜め、`store.save()` でまとめて送る。キャッシュは localStorage（`mogumogu.conn` / `mogumogu.cache`）
   - `model.ts` — 共通の計算（`stockIngredients`, `stockNutritions`, `mealsPerDay`, `menusOf`, `plannedCount`, `madeInfo`, `amountLabel` など）
   - `checks.ts` — 1 日のチェック `dayChecks`。コード: `nutrition` `ng` `solo` `dislike` `dup` `new_day` `new_meal` `new_count` `iron` `stage` `stock`、レベルは `err` / `warn` / `info`
-  - `rules.ts` — settings シートの JSON（定期食材・新食材の曜日ルール・段階）を読む
+  - `rules.ts` — settings シートの JSON（定期食材・新食材の曜日ルール・段階）を読む。段階の機能は `stagesEnabled`（settings の `stages_enabled`、既定は停止中）で切り替え、停止中は提案・C9・段階の選択と表示を出さない
   - `auto.ts` — 週の自動配置 `autoPlace`（ロックされていない auto の予定を置き直す）
   - `record.ts` — 「食べた？」の記録（在庫を減らす・初回日と状態の更新）、段階を上げる提案
   - `acks.ts` — 1日チェックの承認（settings の `ack:YYYY-MM-DD` に承認した警告の文言を JSON 配列で保存）。承認済みは `dayMark` の印・件数に数えない
