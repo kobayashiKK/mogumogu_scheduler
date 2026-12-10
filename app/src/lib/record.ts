@@ -1,4 +1,5 @@
 // 食べた記録（Phase 3）：在庫を減らし、新食材の初回日・状態を記録する
+import { changeQty } from './batches';
 import type { Ctx } from './checks';
 import { menuIngredients, newFoodDates } from './checks';
 import { stockIngredients } from './model';
@@ -46,7 +47,7 @@ export function applyRecords(ctx: Ctx, inputs: RecordInput[]): { menus: Menu[]; 
   for (const [id, d] of stockDelta) {
     const s = ctx.stocks.get(id);
     if (!s || d === 0) continue;
-    stocks.push({ ...s, quantity: String(Math.max(0, (Number(s.quantity) || 0) + d)) });
+    stocks.push(changeQty(s, d)); // 食べた分は古い作成日から減らす
   }
   return { menus, stocks, ingredients: [...ingUpdates.values()] };
 }

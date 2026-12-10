@@ -282,3 +282,10 @@ input, select, textarea { font: inherit; font-size: 16px; color: #333; }
 
 /* 献立：その日の食事回数（タップで変更） */
 .meals-btn { font-size: 12px; padding: 4px 12px; border-radius: 14px; border: 1px solid #ff9f68; color: #c25b00; background: #fff; }
+
+/* 作成日ごとの在庫 */
+.batches { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 12px; color: #7a6a5a; margin-top: 4px; }
+.batch-row { display: flex; align-items: center; gap: 6px; margin-top: 6px; }
+.batch-row .in:first-child { flex: 1; }
+.batch-row .in:nth-child(2) { width: 56px; text-align: right; }
+.made-btn { margin-left: 8px; font-size: 12px; padding: 3px 10px; border-radius: 999px; border: 1px solid #ff9f68; color: #c25b00; background: #fff6ef; }

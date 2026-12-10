@@ -59,7 +59,7 @@ function seed(): Db {
   ingredients.filter((i) => i.status === 'tried').forEach((i, n) => { i.first_date = addDays(t, -150 + n * 6); });
   const st = (id: string, name: string, kind: string, ids: string, slots: string, amount: string, qty: string, made: number, unit = 'g') => ({
     id, name, kind, ingredient_ids: ids, slots, amount, unit, quantity: qty, made_date: addDays(t, -made),
-    stage_index: '', active: 'TRUE', note: '', updated_at: 'seed', updated_by: 'demo',
+    stage_index: '', active: 'TRUE', note: '', updated_at: 'seed', updated_by: 'demo', batches: '',
   });
   const stocks = [
     st('s_kayu', '5倍がゆ', 'single', 'i_rice', 'staple', '30', '12', 2),

@@ -31,7 +31,7 @@ const SHEETS = {
   stocks: {
     title: 'stocks',
     headers: ['id', 'name', 'kind', 'ingredient_ids', 'slots', 'amount', 'unit', 'quantity',
-              'made_date', 'stage_index', 'active', 'note', 'updated_at', 'updated_by'],
+              'made_date', 'stage_index', 'active', 'note', 'updated_at', 'updated_by', 'batches'],
     enums: {
       kind: ['single', 'homemade', 'commercial'],
       unit: ['g', 'ml', '個', '小さじ', '大さじ', '耳かき'],
@@ -334,7 +334,7 @@ function importStocks() {
     const o = {
       id: newId_('stocks'), name: r[0], kind: KIND[r[1]] || (names.length > 1 ? 'homemade' : 'single'),
       ingredient_ids: ids.join(','), slots: slots.join(','), amount: r[4], unit: r[5] || 'g', quantity: r[6] || '0',
-      made_date: r[7], stage_index: '', active: 'TRUE', note: r[8] || '', updated_at: now, updated_by: 'import',
+      made_date: r[7], stage_index: '', active: 'TRUE', note: r[8] || '', updated_at: now, updated_by: 'import', batches: '',
     };
     out.push(sh.map(function (h) { return String(o[h] === undefined ? '' : o[h]); }));
   });

@@ -112,7 +112,7 @@ export function SlotSheet({ date, meal, slot, onClose }: { date: string; meal: n
   }
   const draftStock: Stock = {
     id: '__draft', name: q.trim(), kind: 'homemade', ingredient_ids: draftPicked.map((i) => i.id).join(','), slots: slot,
-    amount: '', unit: 'g', quantity: '0', made_date: '', stage_index: '', active: 'TRUE', note: '', updated_at: '', updated_by: '',
+    amount: '', unit: 'g', quantity: '0', made_date: '', stage_index: '', active: 'TRUE', note: '', updated_at: '', updated_by: '', batches: '',
   };
   const draftAlerts = useMemo(
     () => (draftStock.ingredient_ids ? addedAlerts({ ...data, stocks: [...data.stocks, draftStock] }, date, meal, slot, '__draft') : []),
@@ -140,7 +140,7 @@ export function SlotSheet({ date, meal, slot, onClose }: { date: string; meal: n
   function add() {
     if (!sel) return;
     // 使い切りのストックを予定に入れたら「作る予定」として一覧に戻す（在庫0のまま）
-    if (!isActive(sel)) store.upsert('stocks', { ...sel, active: 'TRUE', quantity: '0' });
+    if (!isActive(sel)) store.upsert('stocks', { ...sel, active: 'TRUE', quantity: '0', batches: '' });
     store.upsert('menus', {
       id: newId('mnu'), date, meal_no: String(meal), slot, stock_id: sel.id, qty: String(qty),
       stage_index: stageFor(sel, ings), source: 'manual', locked: 'FALSE', eaten: 'planned',

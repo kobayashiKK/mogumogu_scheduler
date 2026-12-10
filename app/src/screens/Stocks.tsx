@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Dialog, IngredientPill, Radio, Sheet } from '../components/ui';
-import { addDays, labelMD, today } from '../lib/dates';
+import { addBatch, addToNewest, changeQty, getBatches, setBatches, type Batch } from '../lib/batches';
+import { addDays, labelMD, shortMD, today } from '../lib/dates';
 import { newId } from '../lib/ids';
 import {
   amountLabel, ingredientMap, isDraft, isTrue, isUnmade, madeInfo, plannedCount, shortageDate, staleDays, stockIngredients, stockTags,
@@ -15,8 +16,12 @@ type Sort = 'made' | 'name' | 'remain';
 
 export function StockList() {
   const data = useStore((s) => s.data);
+  const conn = useStore((s) => s.conn);
   const nav = useNav();
   const ings = useMemo(() => ingredientMap(data), [data]);
+  const [madeTarget, setMadeTarget] = useState<{ s: Stock; n: number } | null>(null);
+  // スプレッドシートに batches 列がない（読み込んだ行にキーがない）
+  const noBatchCol = conn?.url !== 'demo' && data.stocks.length > 0 && data.stocks.every((s) => s.batches === undefined);
   const [kind, setKind] = useState<KindFilter>('all');
   const [sort, setSort] = useState<Sort>('made');
   const [showInactive, setShowInactive] = useState(false);
@@ -35,10 +40,9 @@ export function StockList() {
 
   function adjust(s: Stock, d: number) {
     const before = Number(s.quantity) || 0;
-    const q = Math.max(0, before + d);
-    // 在庫0から増やした＝新しく作った、とみなして作成日を今日にする
-    const made = before === 0 && q > 0 ? { made_date: today(), active: 'TRUE' } : {};
-    store.upsert('stocks', { ...s, ...made, quantity: String(q) });
+    if (d < 0) return before > 0 && store.upsert('stocks', changeQty(s, d)); // 古い分から減らす
+    // 在庫0から増やした＝新しく作った、とみなして今日作成の分にする。それ以外は個数の直しとして新しい分に足す
+    store.upsert('stocks', before === 0 ? { ...addBatch(s, today(), d), active: 'TRUE' } : addToNewest(s, d));
   }
 
   // 作るものリスト：予定に対して在庫が足りないストック（使い切りも含む）
@@ -56,13 +60,16 @@ export function StockList() {
     .sort((a, b) => (a.first ?? '').localeCompare(b.first ?? ''));
 
   function made(s: Stock, n: number) {
-    const before = Number(s.quantity) || 0;
-    store.upsert('stocks', { ...s, quantity: String(before + n), made_date: today(), active: 'TRUE' });
-    store.toast(`${s.name} を ${n}個 追加しました`);
+    setMadeTarget({ s, n });
   }
 
   return (
     <div className="content">
+      {noBatchCol && (
+        <div className="alerts" style={{ marginBottom: 8 }}>
+          <div className="a-warn">スプレッドシートの stocks シートに「batches」列がありません。いちばん右の列の隣の 1 行目に batches と入力してください（作成日ごとの在庫を保存するのに使います）。</div>
+        </div>
+      )}
       <div className="card tomake">
         <b>作るものリスト</b>
         <span className="muted">（予定に対して在庫が足りない分）</span>
@@ -115,8 +122,18 @@ export function StockList() {
               <span>{amountLabel(s)} · <span className={mi.old ? 'old' : ''}>{mi.label}</span></span>
               <span className="qty">予定{planned} <span className={remain < 0 ? 'neg' : ''}>残{remain}</span></span>
             </div>
+            {getBatches(s).length > 1 && (
+              <div className="batches">
+                {getBatches(s).map((b) => (
+                  <span key={b.date}>{b.date ? `${shortMD(b.date)}${s.kind === 'commercial' ? '購入' : '作成'}` : '日付なし'} {b.qty}個</span>
+                ))}
+              </div>
+            )}
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 4 }}>
-              <span className="muted">在庫</span>
+              <span>
+                <span className="muted">在庫</span>
+                {!isDraft(s) && <button className="made-btn" onClick={() => made(s, 1)}>＋作った</button>}
+              </span>
               <span className="stepper">
                 <button aria-label={`${s.name}を1減らす`} onClick={() => adjust(s, -1)}>−</button>
                 <span>{qty}個</span>
@@ -126,13 +143,55 @@ export function StockList() {
           </div>
         );
       })}
+      {madeTarget && <MadeDialog stock={madeTarget.s} n={madeTarget.n} onClose={() => setMadeTarget(null)} />}
     </div>
+  );
+}
+
+/** 作った分を足す：作った日と個数を聞いて、作成日ごとの在庫に 1 行足す */
+function MadeDialog({ stock, n, onClose }: { stock: Stock; n: number; onClose: () => void }) {
+  const [date, setDate] = useState(today());
+  const [qty, setQty] = useState(Math.max(1, n));
+  const verb = stock.kind === 'commercial' ? '買った' : '作った';
+  const rest = getBatches(stock);
+  function ok() {
+    store.upsert('stocks', { ...addBatch(stock, date, qty), active: 'TRUE' });
+    store.toast(`${stock.name} を ${qty}個 追加しました`);
+    onClose();
+  }
+  return (
+    <Dialog onClose={onClose}>
+      <h2>{stock.name} を{verb}</h2>
+      <div className="form">
+        <div className="f">
+          <label className="lb" htmlFor="mddate">{verb}日</label>
+          <input id="mddate" className="in" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+        </div>
+        <div className="kv">
+          <span>個数</span>
+          <span className="stepper">
+            <button onClick={() => setQty(Math.max(1, qty - 1))}>−</button>
+            <span>{qty}個</span>
+            <button onClick={() => setQty(qty + 1)}>＋</button>
+          </span>
+        </div>
+      </div>
+      {rest.length > 0 && (
+        <p className="muted" style={{ marginTop: 6 }}>
+          今ある分（{rest.map((b) => `${b.date ? shortMD(b.date) : '日付なし'} ${b.qty}個`).join('・')}）はそのまま残り、古い分から使います。
+        </p>
+      )}
+      <div className="btnrow">
+        <button className="btn btn-sec" onClick={onClose}>やめる</button>
+        <button className="btn btn-pri" disabled={!date} onClick={ok}>追加する</button>
+      </div>
+    </Dialog>
   );
 }
 
 const emptyStock = (): Stock => ({
   id: newId('stk'), name: '', kind: 'single', ingredient_ids: '', slots: '', amount: '', unit: 'g', quantity: '1',
-  made_date: today(), stage_index: '', active: 'TRUE', note: '', updated_at: '', updated_by: '',
+  made_date: today(), stage_index: '', active: 'TRUE', note: '', updated_at: '', updated_by: '', batches: '',
 });
 
 export function StockForm({ id, name }: { id: string; name?: string }) {
@@ -141,6 +200,11 @@ export function StockForm({ id, name }: { id: string; name?: string }) {
   const ings = useMemo(() => ingredientMap(data), [data]);
   const original = id === 'new' ? null : data.stocks.find((s) => s.id === id) ?? null;
   const [f, setF] = useState<Stock>(() => original ?? { ...emptyStock(), name: name ?? '' });
+  // 作成日ごとの在庫（編集中は個数を文字列で持つ）
+  const [rows, setRows] = useState<{ date: string; qty: string }[]>(() =>
+    (original ? getBatches(original) : [{ date: today(), qty: 1 }]).map((b) => ({ date: b.date, qty: String(b.qty) })));
+  const setRow = (i: number, patch: Partial<{ date: string; qty: string }>) => setRows(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
+  const total = rows.reduce((a, r) => a + (Number(r.qty) || 0), 0);
   const [picker, setPicker] = useState(false);
   const [confirmDel, setConfirmDel] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -159,12 +223,15 @@ export function StockForm({ id, name }: { id: string; name?: string }) {
   function save() {
     if (!f.name.trim()) return setError('名称を入力してください');
     if (picked.length === 0) return setError('構成食材を1つ以上選んでください');
-    store.upsert('stocks', { ...f, name: f.name.trim() });
+    const list: Batch[] = rows.map((r) => ({ date: r.date, qty: Number(r.qty) || 0 }));
+    // 新しく登録して在庫なし＝まだ作っていない（作成日は空）
+    const base = !original && list.every((b) => b.qty <= 0) ? { ...f, made_date: '' } : f;
+    store.upsert('stocks', setBatches({ ...base, name: f.name.trim() }, list));
     nav.go({ tab: 'stocks' });
   }
 
   function deactivate() {
-    store.upsert('stocks', { ...f, active: 'FALSE', quantity: '0' });
+    store.upsert('stocks', { ...setBatches(f, []), active: 'FALSE' });
     nav.go({ tab: 'stocks' });
   }
 
@@ -212,18 +279,25 @@ export function StockForm({ id, name }: { id: string; name?: string }) {
             {['g', 'ml', '個', '小さじ', '大さじ', '耳かき'].map((u) => <option key={u}>{u}</option>)}
           </select>
         </div>
-        <div className="f">
-          <label className="lb" htmlFor="sqty">在庫数 *</label>
-          <input id="sqty" className="in" inputMode="numeric" value={f.quantity} onChange={(e) => set('quantity', e.target.value.replace(/[^0-9]/g, ''))} />
-        </div>
       </div>
       <div className="f">
-        <label className="lb" htmlFor="smade">{f.kind === 'commercial' ? '購入日' : '作成日'}</label>
-        <div style={{ display: 'flex', gap: 6 }}>
-          <input id="smade" className="in" type="date" style={{ flex: 1 }} value={f.made_date} onChange={(e) => set('made_date', e.target.value)} />
-          {f.made_date && <button type="button" className="btn btn-sec" style={{ padding: '4px 10px' }} onClick={() => set('made_date', '')}>まだ作ってない</button>}
+        <span className="lb">在庫（{f.kind === 'commercial' ? '購入日' : '作成日'}ごと）</span>
+        {rows.map((r, i) => (
+          <div key={i} className="batch-row">
+            <input className="in" type="date" aria-label={`${i + 1}行目の日付`} value={r.date} onChange={(e) => setRow(i, { date: e.target.value })} />
+            <input className="in" inputMode="numeric" aria-label={`${i + 1}行目の個数`} value={r.qty} onChange={(e) => setRow(i, { qty: e.target.value.replace(/[^0-9]/g, '') })} />
+            <span>個</span>
+            <button type="button" className="muted" aria-label={`${i + 1}行目を消す`} onClick={() => setRows(rows.filter((_, j) => j !== i))}>✕</button>
+          </div>
+        ))}
+        <button type="button" style={{ color: '#ff7a33', fontSize: 13, marginTop: 6 }} onClick={() => setRows([...rows, { date: today(), qty: '1' }])}>
+          ＋ {f.kind === 'commercial' ? '購入日' : '作成日'}を追加
+        </button>
+        <div className="muted" style={{ marginTop: 3 }}>
+          {rows.length === 0 || total === 0
+            ? '在庫なし（まだ作っていない場合は空のままでOK。作るものリストの「作った」で追加できます）'
+            : `合計 ${total}個。食べた分は古い日付の分から減ります`}
         </div>
-        {!f.made_date && <div className="muted" style={{ marginTop: 3 }}>未作成（空のままでOK。作るものリストの「作った」を押すと今日の日付が入ります）</div>}
       </div>
       <div className="f">
         <label className="lb" htmlFor="snote">メモ</label>

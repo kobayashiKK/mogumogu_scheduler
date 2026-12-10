@@ -37,6 +37,8 @@ export interface Stock {
   note: string;
   updated_at: string;
   updated_by: string;
+  /** 作成日ごとの在庫「YYYY-MM-DD:個数,…」（lib/batches.ts）。シートに列がなければ undefined */
+  batches?: string;
 }
 
 export interface Menu {
