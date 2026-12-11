@@ -4,6 +4,7 @@ import { describePending, SHEET_JA } from './lib/pending';
 import { today } from './lib/dates';
 import { useNav, type Tab } from './lib/nav';
 import { store, useStore } from './lib/store';
+import type { UndoPlan } from './lib/undo';
 import { IngredientForm, IngredientList } from './screens/Ingredients';
 import { MenuDay } from './screens/MenuDay';
 import { MenuWeek } from './screens/MenuWeek';
@@ -66,6 +67,15 @@ function Main() {
   const pendingCount = Object.keys(pending).length;
   const data = useStore((s) => s.data);
   const [showPending, setShowPending] = useState(false);
+  const origin = useStore((s) => s.origin);
+  const undoToast = useStore((s) => s.undoToast);
+  // 取り消しの確認（一緒に戻すものがあるとき・すべて取り消すとき）
+  const [confirmUndo, setConfirmUndo] = useState<{ plan: UndoPlan; title: string; all: boolean } | null>(null);
+  const undoOne = (key: string, text: string) => {
+    const plan = store.previewUndo(key);
+    if (plan.effects.length) setConfirmUndo({ plan, title: text, all: false });
+    else store.applyUndo(plan, '1件を取り消しました');
+  };
   const swipeY = useRef<number | null>(null);
   const swiped = useRef(false);
 
@@ -182,16 +192,21 @@ function Main() {
         <Sheet onClose={() => setShowPending(false)}>
           <h2>保存する内容（{pendingCount}件）</h2>
           <div className="pending-list">
-            {describePending(pending, data).map((l, i, arr) => (
-              <div key={i}>
+            {describePending(pending, data, origin).map((l, i, arr) => (
+              <div key={l.key}>
                 {(i === 0 || arr[i - 1].sheet !== l.sheet) && <div className="sec">{SHEET_JA[l.sheet]}</div>}
                 <div className="pl">
                   <span className={`op op-${l.op}`}>{l.op}</span>
-                  <span>{l.text}</span>
+                  <span className="pl-t">{l.text}{l.detail && <small>{l.detail}</small>}</span>
+                  <button className="undo-btn" onClick={() => undoOne(l.key, l.text)}>↺ 取り消す</button>
                 </div>
               </div>
             ))}
           </div>
+          <button
+            className="undo-all"
+            onClick={() => setConfirmUndo({ plan: store.previewUndoAll(), title: '', all: true })}
+          >すべて取り消す</button>
           <div className="btnrow">
             <button className="btn btn-sec" onClick={() => setShowPending(false)}>閉じる</button>
             <button className="btn btn-pri" disabled={saving} onClick={() => { setShowPending(false); void store.save(); }}>保存する</button>
@@ -218,7 +233,42 @@ function Main() {
           <div className="btnrow"><button className="btn btn-sec" onClick={() => store.dismissConflicts()}>あとで</button></div>
         </Dialog>
       )}
-      {toast && <div className="toast">{toast}</div>}
+      {confirmUndo && (
+        <Dialog over onClose={() => setConfirmUndo(null)}>
+          {confirmUndo.all ? (
+            <>
+              <h2>すべて取り消しますか？</h2>
+              <p style={{ fontSize: 13 }}>まだ保存していない <b>{pendingCount}件</b> の変更をすべて消して、スプレッドシートの内容に戻します。</p>
+            </>
+          ) : (
+            <>
+              <h2>取り消しますか？</h2>
+              <p style={{ fontSize: 13 }}>「{confirmUndo.title}」を取り消します。一緒に変わった次の内容も元に戻します。</p>
+              <div className="undo-effects">
+                {confirmUndo.plan.effects.map((e) => <div key={e}>・{e}</div>)}
+              </div>
+            </>
+          )}
+          <p className="muted" style={{ fontSize: 12 }}>スプレッドシートはまだ変わっていません（この端末の中の変更だけを消します）。</p>
+          <div className="btnrow">
+            <button className="btn btn-sec" onClick={() => setConfirmUndo(null)}>やめる</button>
+            <button
+              className="btn btn-red"
+              onClick={() => {
+                store.applyUndo(confirmUndo.plan, confirmUndo.all ? 'すべて取り消しました' : `${1 + confirmUndo.plan.effects.length}件を取り消しました`);
+                setConfirmUndo(null);
+              }}
+            >{confirmUndo.all ? 'すべて取り消す' : `${1 + confirmUndo.plan.effects.length}件を取り消す`}</button>
+          </div>
+        </Dialog>
+      )}
+      {undoToast && (
+        <div className="toast toast-undo">
+          <span>{undoToast.msg}</span>
+          <button onClick={() => store.restoreUndo()}>元に戻す</button>
+        </div>
+      )}
+      {toast && !undoToast && <div className="toast">{toast}</div>}
     </div>
   );
 }

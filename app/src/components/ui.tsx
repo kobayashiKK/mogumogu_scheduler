@@ -14,11 +14,12 @@ export function Sheet({ children, onClose }: { children: ReactNode; onClose: () 
   );
 }
 
-export function Dialog({ children, onClose }: { children: ReactNode; onClose?: () => void }) {
+/** over: シートの上に重ねて出す（シートも暗くする） */
+export function Dialog({ children, onClose, over }: { children: ReactNode; onClose?: () => void; over?: boolean }) {
   return (
     <>
-      <div className="dim" onClick={onClose} />
-      <div className="dialog" role="dialog">
+      <div className={`dim${over ? ' over' : ''}`} onClick={onClose} />
+      <div className={`dialog${over ? ' over' : ''}`} role="dialog">
         {children}
       </div>
     </>

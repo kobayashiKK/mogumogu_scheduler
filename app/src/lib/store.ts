@@ -3,6 +3,7 @@ import { useSyncExternalStore } from 'react';
 import { ApiError, createApi, type Api, type Connection } from './api';
 import { addDays, today, weekStart } from './dates';
 import type { AllData, Change, Conflict, Menu, RowBySheet, SheetName } from './types';
+import { keyCol, pkey, planUndo, planUndoAll, type Origin, type UndoPlan, type UndoState } from './undo';
 
 const CONN_KEY = 'mogumogu.conn';
 const CACHE_KEY = 'mogumogu.cache';
@@ -12,6 +13,10 @@ export interface State {
   data: AllData;
   /** key = sheet:id */
   pending: Record<string, Change>;
+  /** 変更を始める前の行（取り消し用）。key = sheet:id */
+  origin: Origin;
+  /** 取り消した直後だけ出す「元に戻す」 */
+  undoToast: { msg: string; prev: UndoState } | null;
   loaded: { from: string; to: string } | null;
   loading: boolean;
   saving: boolean;
@@ -22,8 +27,6 @@ export interface State {
 
 const empty: AllData = { ingredients: [], stocks: [], menus: [], meal_counts: [], settings: [] };
 
-const keyCol = (sheet: SheetName) => (sheet === 'settings' ? 'key' : 'id');
-const pkey = (sheet: SheetName, id: string) => `${sheet}:${id}`;
 
 function loadJson<T>(key: string): T | null {
   try {
@@ -39,14 +42,17 @@ class Store {
   private listeners = new Set<() => void>();
   private api: Api | null = null;
   private toastTimer: number | undefined;
+  private undoTimer: number | undefined;
 
   constructor() {
     const conn = loadJson<Connection>(CONN_KEY);
-    const cache = loadJson<Pick<State, 'data' | 'pending' | 'loaded'>>(CACHE_KEY);
+    const cache = loadJson<Pick<State, 'data' | 'pending' | 'loaded' | 'origin'>>(CACHE_KEY);
     this.state = {
       conn,
       data: cache?.data ?? empty,
       pending: cache?.pending ?? {},
+      origin: cache?.origin ?? {},
+      undoToast: null,
       loaded: cache?.loaded ?? null,
       loading: false,
       saving: false,
@@ -67,9 +73,9 @@ class Store {
   private set(patch: Partial<State>, persist = false) {
     this.state = { ...this.state, ...patch };
     if (persist) {
-      const { data, pending, loaded } = this.state;
+      const { data, pending, loaded, origin } = this.state;
       try {
-        localStorage.setItem(CACHE_KEY, JSON.stringify({ data, pending, loaded }));
+        localStorage.setItem(CACHE_KEY, JSON.stringify({ data, pending, loaded, origin }));
       } catch {
         /* 容量オーバー時はキャッシュしない */
       }
@@ -94,7 +100,7 @@ class Store {
     localStorage.setItem(CONN_KEY, JSON.stringify(conn));
     localStorage.removeItem(CACHE_KEY);
     this.api = api;
-    this.set({ conn, data: empty, pending: {}, loaded: null }, true);
+    this.set({ conn, data: empty, pending: {}, origin: {}, loaded: null }, true);
     await this.reload(true);
   }
 
@@ -102,7 +108,7 @@ class Store {
     localStorage.removeItem(CONN_KEY);
     localStorage.removeItem(CACHE_KEY);
     this.api = null;
-    this.set({ conn: null, data: empty, pending: {}, loaded: null });
+    this.set({ conn: null, data: empty, pending: {}, origin: {}, loaded: null });
   }
 
   setUser(user: string) {
@@ -122,6 +128,7 @@ class Store {
     try {
       const data = await this.api.getAll(from, to);
       let pending = this.state.pending;
+      let origin: Origin = {};
       if (discardPending) {
         pending = {};
       } else {
@@ -131,6 +138,7 @@ class Store {
             const cur = (data[c.sheet] as unknown as Record<string, string>[]).find(
               (r) => r[keyCol(c.sheet)] === c.row[keyCol(c.sheet)],
             );
+            origin[k] = cur ? { ...cur } : null; // 取り消したら最新の内容に戻す
             return [k, { ...c, base_updated_at: cur?.updated_at }];
           }),
         );
@@ -139,7 +147,7 @@ class Store {
           (data as unknown as Record<string, unknown>)[s] = mergePending(data[s] as never, pending, s);
         }
       }
-      this.set({ data, pending, loaded: { from, to }, loading: false, conflicts: null }, true);
+      this.set({ data, pending, origin, loaded: { from, to }, loading: false, conflicts: null }, true);
     } catch (e) {
       this.set({ loading: false, error: errMsg(e) });
     }
@@ -192,7 +200,8 @@ class Store {
     const prev = this.state.pending[k];
     const base = prev ? prev.base_updated_at : idx >= 0 ? list[idx].updated_at || undefined : undefined;
     const pending = { ...this.state.pending, [k]: { sheet, op: 'upsert' as const, row: r, base_updated_at: base } };
-    this.set({ data: { ...this.state.data, [sheet]: next }, pending }, true);
+    const origin = prev ? this.state.origin : { ...this.state.origin, [k]: idx >= 0 ? { ...list[idx] } : null };
+    this.set({ data: { ...this.state.data, [sheet]: next }, pending, origin }, true);
   }
 
   remove(sheet: SheetName, id: string) {
@@ -202,11 +211,17 @@ class Store {
     const k = pkey(sheet, id);
     const prev = this.state.pending[k];
     const pending = { ...this.state.pending };
+    const origin = { ...this.state.origin };
     const isLocalOnly = !cur.updated_at; // まだ一度も保存していない行
-    if (isLocalOnly) delete pending[k];
-    else pending[k] = { sheet, op: 'delete', row: cur, base_updated_at: prev ? prev.base_updated_at : cur.updated_at };
+    if (isLocalOnly) {
+      delete pending[k];
+      delete origin[k];
+    } else {
+      pending[k] = { sheet, op: 'delete', row: cur, base_updated_at: prev ? prev.base_updated_at : cur.updated_at };
+      if (!prev) origin[k] = { ...cur };
+    }
     this.set(
-      { data: { ...this.state.data, [sheet]: list.filter((x) => x[keyCol(sheet)] !== id) }, pending },
+      { data: { ...this.state.data, [sheet]: list.filter((x) => x[keyCol(sheet)] !== id) }, pending, origin },
       true,
     );
   }
@@ -230,11 +245,43 @@ class Store {
         const k = keyCol(s.sheet);
         (data as unknown as Record<string, unknown>)[s.sheet] = list.map((x) => (x[k] === s.row[k] ? s.row : x));
       }
-      this.set({ data, pending: {}, saving: false, conflicts: null }, true);
+      this.set({ data, pending: {}, origin: {}, undoToast: null, saving: false, conflicts: null }, true);
       this.toast('保存しました');
     } catch (e) {
       this.set({ saving: false, error: errMsg(e) });
     }
+  }
+
+  // ───────── 取り消し（保存前の変更） ─────────
+  private undoState(): UndoState {
+    const { data, pending, origin } = this.state;
+    return { data, pending, origin };
+  }
+
+  /** 1 件を取り消したらどうなるか（一緒に戻すものの確認用） */
+  previewUndo(key: string): UndoPlan {
+    return planUndo(this.undoState(), key);
+  }
+
+  previewUndoAll(): UndoPlan {
+    return planUndoAll(this.undoState());
+  }
+
+  /** 取り消しを反映する。数秒だけ「元に戻す」を出す */
+  applyUndo(plan: UndoPlan, msg: string) {
+    const prev = this.undoState();
+    window.clearTimeout(this.undoTimer);
+    this.set({ ...plan.next, undoToast: { msg, prev } }, true);
+    this.undoTimer = window.setTimeout(() => this.set({ undoToast: null }), 5000);
+    if (plan.needsReload) void this.reload(false);
+  }
+
+  /** 取り消しを取り消す */
+  restoreUndo() {
+    const t = this.state.undoToast;
+    if (!t) return;
+    window.clearTimeout(this.undoTimer);
+    this.set({ ...t.prev, undoToast: null }, true);
   }
 
   dismissConflicts() {

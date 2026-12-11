@@ -31,7 +31,7 @@ npx tsc --noEmit # 型チェックだけ
 
 ## アプリの構造（`app/src/`）
 
-- `App.tsx` — タブ（献立 / ストック / 食材 / 設定）、ヘッダーの「↻ 更新」（最新を読み込む。アプリが前面に戻ったときも未保存がなければ自動で読み込む）、保存ボタン（未保存があるときだけ「スプレッドシートに保存」。上スワイプか「︿ 明細」で保存する内容の明細＝`lib/pending.ts`）、競合ダイアログ
+- `App.tsx` — タブ（献立 / ストック / 食材 / 設定）、ヘッダーの「↻ 更新」（最新を読み込む。アプリが前面に戻ったときも未保存がなければ自動で読み込む）、保存ボタン（未保存があるときだけ「スプレッドシートに保存」。上スワイプか「︿ 明細」で保存する内容の明細＝`lib/pending.ts`。明細の行ごとに「取り消す」・「すべて取り消す」＝`lib/undo.ts`）、競合ダイアログ
 - `lib/`
   - `types.ts` — シートの行型（全カラム string）、ラベル定義
   - `api.ts` — GAS API（POST、`Content-Type: text/plain` で CORS のプリフライトを避ける）。`url === 'demo'` なら `demo.ts` の localStorage バックエンド
@@ -42,6 +42,7 @@ npx tsc --noEmit # 型チェックだけ
   - `auto.ts` — 週の自動配置 `autoPlace`（ロックされていない auto の予定を置き直す）
   - `record.ts` — 「食べた？」の記録（在庫を減らす・初回日と状態の更新）、段階を上げる提案
   - `batches.ts` — 作成日ごとの在庫（stocks の `batches` 列「YYYY-MM-DD:個数,…」）。`getBatches`（列が空なら made_date に quantity 個）、`setBatches`（quantity＝合計・made_date＝残りの最古をそろえる）、`addBatch`、`changeQty`（減らすのは古い分から）。在庫を変えるときは quantity を直接書かずにこれを通す
+  - `undo.ts` — 保存前の変更の取り消し。`store` が変更前の行（`origin`、キャッシュにも保存）を覚え、`planUndo` / `planUndoAll` で戻す計画を作る（「食べた」の取り消しは在庫・はじめて食べた日も戻す）。明細の「前 → 後」＝`changeDetail`
   - `acks.ts` — 1日チェックの承認（settings の `ack:YYYY-MM-DD` に承認した警告の文言を JSON 配列で保存）。承認済みは `dayMark` の印・件数に数えない
   - `prompt.ts` — 生成AIのチャットに貼る献立の相談文 `buildPrompt`（期間・離乳期 `weaning_phase`・ストック残・既食/未食・ルール・予定・答え方）。新食材を入れない指定もできる
   - `report.ts` — きろく PDF（たべものずかん）の内容 `buildReport`（食べた食材・はじめて食べた日・年表・カレンダー）
