@@ -1,4 +1,5 @@
 // 献立チェック（Phase 2）。日付ごとに警告・エラーの一覧を作る。
+import { approvedMsgs } from './acks';
 import { addDays, parseDate, today } from './dates';
 import { ingredientMap, isTrue, mealsPerDay, plannedUntil, stockIngredients, stockMap, stockNutritions } from './model';
 import { newFoodRules, parseStages, stagesEnabled, WEEKDAY_KEYS } from './rules';
@@ -79,6 +80,17 @@ export function newIngredientsOn(ctx: Ctx, date: string, nfd = newFoodDates(ctx)
 
 const DOW_JA = ['日', '月', '火', '水', '木', '金', '土'];
 
+/**
+ * もう食べ終わった回か。昨日以前の回と、今日の「食べた」を記録した回までの回（それより前の回も含む）。
+ * あとから食材を「苦手」にしても、こうした回には苦手の警告を新しく出さない。
+ */
+export function isPastMeal(ctx: Ctx, m: Menu, now = today()): boolean {
+  if (m.date < now) return true;
+  if (m.date > now) return false;
+  const lastEaten = Math.max(0, ...dayMenus(ctx, now).filter(consumed).map((x) => Number(x.meal_no)));
+  return Number(m.meal_no) <= lastEaten;
+}
+
 export function dayChecks(ctx: Ctx, date: string, nfd = newFoodDates(ctx)): Alert[] {
   const out: Alert[] = [];
   const menus = dayMenus(ctx, date).filter((m) => m.eaten !== 'skipped');
@@ -101,6 +113,8 @@ export function dayChecks(ctx: Ctx, date: string, nfd = newFoodDates(ctx)): Aler
   }
 
   // C12 NG食材 / C2 単体NG / C13 苦手
+  const now = today();
+  const acked = approvedMsgs(ctx.data, date);
   for (const m of menus) {
     const s = ctx.stocks.get(m.stock_id);
     if (!s) continue;
@@ -116,7 +130,9 @@ export function dayChecks(ctx: Ctx, date: string, nfd = newFoodDates(ctx)): Aler
         out.push({ level: 'warn', code: 'solo', meal, msg: `${meal}回目：「${i.name}」は単体NGです（ミックスや他の食材と一緒に）` });
       }
       if (i.preference === 'dislike') {
-        out.push({ level: 'warn', code: 'dislike', meal, msg: `${meal}回目：「${i.name}」は苦手な食材です（混ぜると食べやすいかも）` });
+        const msg = `${meal}回目：「${i.name}」は苦手な食材です（混ぜると食べやすいかも）`;
+        // 食べ終わった回には新しく出さない（以前に承認した警告は承認済みとして残す）
+        if (!isPastMeal(ctx, m, now) || acked.has(msg)) out.push({ level: 'warn', code: 'dislike', meal, msg });
       }
     }
   }

@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { splitApproved } from './acks';
 import { autoPlace } from './auto';
 import { dayChecks, makeCtx, newFoodDates } from './checks';
 import { applyRecords, stageSuggestions } from './record';
@@ -76,11 +77,14 @@ describe('dayChecks', () => {
     expect(codes(d, '2026-12-07')).toContain('warn:nutrition');
   });
   it('単体NGは単独のときだけ、苦手は単品なら警告', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 6, 9));
     const alone = fixture([menu('2026-12-07', 1, 'side', 's_onion'), menu('2026-12-07', 1, 'main', 's_shirasu')]);
     expect(codes(alone, '2026-12-07')).toContain('warn:solo');
     expect(codes(alone, '2026-12-07')).toContain('warn:dislike');
     const mixed = fixture([menu('2026-12-07', 1, 'side', 's_mix')]);
     expect(codes(mixed, '2026-12-07')).not.toContain('warn:solo');
+    vi.useRealTimers();
   });
   it('日曜の新食材はエラー、木曜は低リスクのみ、1日1品まで', () => {
     expect(codes(fixture([menu('2026-12-13', 1, 'side', 's_broc')]), '2026-12-13')).toContain('err:new_day');
@@ -260,4 +264,48 @@ describe('まだ作っていないストック（仮）', () => {
     expect(isUnmade(stock('c', 'carrot', { made_date: '2026-12-01', quantity: '0' }))).toBe(false); // 作ったが使い切った
     expect(isUnmade(stock('d', 'carrot', { made_date: '', quantity: '2' }))).toBe(false);
   });
+});
+
+describe('苦手の警告は食べ終わった回には新しく出さない', () => {
+  const run = (fn: () => void) => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 10, 18)); // 今日 = 12/10
+    try {
+      fn();
+    } finally {
+      vi.useRealTimers();
+    }
+  };
+  const dislikes = (data: AllData, date: string) => {
+    const ctx = makeCtx(data);
+    return dayChecks(ctx, date, newFoodDates(ctx)).filter((a) => a.code === 'dislike').map((a) => a.meal);
+  };
+  it('昨日以前の回には出さず、明日以降には出す', () => run(() => {
+    const d = fixture([menu('2026-12-09', 1, 'main', 's_shirasu', { eaten: 'eaten' }), menu('2026-12-11', 1, 'main', 's_shirasu')]);
+    expect(dislikes(d, '2026-12-09')).toEqual([]);
+    expect(dislikes(d, '2026-12-11')).toEqual([1]);
+  }));
+  it('今日は「食べた」を記録した回まで出さず、そのあとの回には出す', () => run(() => {
+    const d = fixture([
+      menu('2026-12-10', 1, 'main', 's_shirasu', { eaten: 'eaten' }),
+      menu('2026-12-10', 2, 'main', 's_shirasu'),
+    ]);
+    expect(dislikes(d, '2026-12-10')).toEqual([2]);
+    // 2回目を記録したら、記録し忘れた1回目も含めて出さない
+    const d2 = fixture([
+      menu('2026-12-10', 1, 'main', 's_shirasu'),
+      menu('2026-12-10', 2, 'main', 's_shirasu', { eaten: 'partial' }),
+    ]);
+    expect(dislikes(d2, '2026-12-10')).toEqual([]);
+  }));
+  it('以前に承認した苦手の警告は、承認済みとして残す', () => run(() => {
+    const msg = '1回目：「shirasu」は苦手な食材です（混ぜると食べやすいかも）';
+    const d = fixture([menu('2026-12-09', 1, 'main', 's_shirasu', { eaten: 'eaten' })], {
+      settings: [{ key: 'ack:2026-12-09', value: JSON.stringify([msg]), note: '', updated_at: '', updated_by: '' }],
+    });
+    const ctx = makeCtx(d);
+    const { open, approved } = splitApproved(d, '2026-12-09', dayChecks(ctx, '2026-12-09', newFoodDates(ctx)));
+    expect(approved.map((a) => a.msg)).toEqual([msg]);
+    expect(open.filter((a) => a.code === 'dislike')).toEqual([]);
+  }));
 });
