@@ -242,3 +242,18 @@ export function lastAllergenDate(ctx: Ctx, allergen: string, before: string): st
   }
   return last;
 }
+
+/**
+ * ストックを枠に追加したときに新しく出るチェック結果（在庫・栄養・鉄分は除く）。
+ * base に渡した ID は「もう選んである」ものとして先に入れ、そこから stockIds を足したときの差を返す。
+ */
+export function addedAlerts(data: AllData, date: string, meal: number, slot: string, stockIds: string[], base: string[] = []): Alert[] {
+  const trial = (ids: string[], tag: string): Menu[] => ids.map((id, i) => ({
+    id: `__trial_${tag}${i}`, date, meal_no: String(meal), slot: slot as Menu['slot'], stock_id: id, qty: '1', stage_index: '',
+    source: 'manual', locked: 'FALSE', eaten: 'planned', reaction: '', note: '', updated_at: '', updated_by: '',
+  }));
+  const c0 = makeCtx({ ...data, menus: [...data.menus, ...trial(base, 'b')] });
+  const c1 = makeCtx({ ...data, menus: [...data.menus, ...trial(base, 'b'), ...trial(stockIds, 'a')] });
+  const before = new Set(dayChecks(c0, date, newFoodDates(c0)).map((a) => a.msg));
+  return dayChecks(c1, date, newFoodDates(c1)).filter((a) => !before.has(a.msg) && !['stock', 'nutrition', 'iron'].includes(a.code));
+}

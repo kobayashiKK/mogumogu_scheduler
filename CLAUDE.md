@@ -48,7 +48,7 @@ npx tsc --noEmit # 型チェックだけ
   - `report.ts` — きろく PDF（たべものずかん）の内容 `buildReport`（食べた食材・はじめて食べた日・年表・カレンダー）
   - `copy.ts` — 回の献立を文字にする `mealText`（LINE で確認する用。献立の各回の見出しの「📋」でコピー）
   - `dates.ts` — 日付は常に `YYYY-MM-DD` 文字列で扱う（`today()`, `addDays`, `weekStart` は月曜始まり）
-- `screens/` — `MenuDay`（日の献立・各回の見出しに献立をコピーする「📋」・1日チェック（警告ごとに「承認」、承認済みは下に灰色で残す）・週ストリップ・横スワイプで日移動（左→翌日・右→前日）・今日以外を見ているときは日付の横に「今日に戻る」・自動配置・いちばん下に「AI に献立を相談する文章を作る」＝`AiPrompt`）、`MenuWeek`（週一覧・定期食材トラッカー）、`SlotSheet`（ストック選択と追加時の警告プレビュー）、`EatenSheet`、`Stocks`（一覧・作るものリスト・登録フォーム）、`Ingredients`、`Settings`（離乳期の切替、きろく PDF＝`Report`：条件シートと印刷用の画面。`window.print()` と `@media print` で PDF にする）+ `RulesSettings`、`Setup`
+- `screens/` — `MenuDay`（日の献立・各回の見出しに献立をコピーする「📋」・1日チェック（警告ごとに「承認」、承認済みは下に灰色で残す）・週ストリップ・横スワイプで日移動（左→翌日・右→前日）・今日以外を見ているときは日付の横に「今日に戻る」・自動配置・いちばん下に「AI に献立を相談する文章を作る」＝`AiPrompt`）、`MenuWeek`（週一覧・定期食材トラッカー）、`SlotSheet`（ストック選択。複数選んでまとめて追加でき、どれも1個ずつ。追加時の警告プレビューは `checks.addedAlerts` で選んだもの全部を入れた状態で出す）、`EatenSheet`、`Stocks`（一覧・作るものリスト・登録フォーム）、`Ingredients`、`Settings`（離乳期の切替、きろく PDF＝`Report`：条件シートと印刷用の画面。`window.print()` と `@media print` で PDF にする）+ `RulesSettings`、`Setup`
 
 ## データ（スプレッドシート）
 

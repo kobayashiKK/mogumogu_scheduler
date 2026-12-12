@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { splitApproved } from './acks';
 import { autoPlace } from './auto';
-import { dayChecks, makeCtx, newFoodDates } from './checks';
+import { addedAlerts, dayChecks, makeCtx, newFoodDates } from './checks';
 import { applyRecords, stageSuggestions } from './record';
 import type { AllData, Ingredient, Menu, Stock } from './types';
 
@@ -308,4 +308,15 @@ describe('苦手の警告は食べ終わった回には新しく出さない', (
     expect(approved.map((a) => a.msg)).toEqual([msg]);
     expect(open.filter((a) => a.code === 'dislike')).toEqual([]);
   }));
+});
+
+describe('複数のストックを選んで追加するときの警告（addedAlerts）', () => {
+  it('1品ずつなら出ないが、新食材を2品まとめて選ぶと「新食材2品」が出る', () => {
+    const d = fixture([menu('2026-12-07', 1, 'staple', 's_rice')]);
+    const codesOf = (ids: string[], base: string[] = []) => addedAlerts(d, '2026-12-07', 1, 'side', ids, base).map((a) => a.code);
+    expect(codesOf(['s_broc'])).not.toContain('new_count');
+    expect(codesOf(['s_broc', 's_peas'])).toContain('new_count');
+    // ほかに選んであるもの（base）を入れた状態から足すと、一覧の印にも出る
+    expect(codesOf(['s_peas'], ['s_broc'])).toContain('new_count');
+  });
 });

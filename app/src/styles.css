@@ -124,6 +124,11 @@ input, select, textarea { font: inherit; font-size: 16px; color: #333; }
 .list .it.out .nm { color: #888; }
 .list .it.out .sw { opacity: .5; }
 .list .it.sel { background: #fff5ec; border-radius: 8px; }
+.list .it .check { flex: none; width: 20px; height: 20px; border: 1.5px solid #ccc; border-radius: 6px; font-size: 13px; line-height: 17px; text-align: center; color: #fff; align-self: center; }
+.list .it .check.on { background: #ff7a33; border-color: #ff7a33; }
+.sel-list { max-height: 15dvh; overflow-y: auto; margin-bottom: 4px; }
+.sel-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 3px 0; font-size: 13px; border-bottom: 1px dashed #f0e2d6; }
+.sel-row button { color: #999; padding: 0 6px; font-size: 14px; }
 .stepper { display: inline-flex; align-items: center; border: 1px solid #ccc; border-radius: 16px; overflow: hidden; }
 .stepper button { padding: 4px 12px; background: #f3f3f3; font-size: 16px; }
 .stepper span { padding: 4px 10px; font-size: 14px; min-width: 70px; text-align: center; }
