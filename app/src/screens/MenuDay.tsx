@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 import { Dialog, Sheet, StockChip } from '../components/ui';
 import { ackKey, canApprove, nextAckRow, splitApproved } from '../lib/acks';
 import { autoPlace, type AutoResult } from '../lib/auto';
+import { mealText } from '../lib/copy';
 import { dayChecks, newIngredientsOn, worstLevel, type Alert, type Ctx } from '../lib/checks';
 import { addDays, labelMD, parseDate, shortMD, today, weekDays, weekStart, DOW } from '../lib/dates';
 import { newId } from '../lib/ids';
@@ -34,6 +35,30 @@ export function MenuDay({ date, setDate }: { date: string; setDate: (d: string) 
   const { ctx, nfd } = useCtx();
   const data = ctx.data;
   const [slotTarget, setSlotTarget] = useState<{ meal: number; slot: Slot } | null>(null);
+
+  /** その回の献立を文字でコピー（LINE で確認する用） */
+  async function copyMeal(meal: number) {
+    const text = mealText(data, date, meal);
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      // クリップボード API が使えないときの予備
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      const ok = document.execCommand('copy');
+      ta.remove();
+      if (!ok) {
+        store.toast('コピーできませんでした');
+        return;
+      }
+    }
+    store.toast(`${meal}回目の献立をコピーしました`);
+  }
   const [chipTarget, setChipTarget] = useState<Menu | null>(null);
   const [eatTarget, setEatTarget] = useState<number | null>(null);
   const [countChange, setCountChange] = useState<number | null>(null);
@@ -159,6 +184,9 @@ export function MenuDay({ date, setDate }: { date: string; setDate: (d: string) 
           <div className="meal" key={meal}>
             <div className="meal-h">
               <b>{meal}回目</b>
+              {ms.length > 0 && (
+                <button className="copybtn" aria-label={`${meal}回目の献立をコピー`} onClick={() => void copyMeal(meal)}>📋</button>
+              )}
               {ms.length > 0 && (
                 <span className="judge">
                   <span className={set.has('carb') ? 'j-ok' : 'j-ng'}>炭{set.has('carb') ? '○' : '×'}</span>

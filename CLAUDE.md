@@ -46,8 +46,9 @@ npx tsc --noEmit # 型チェックだけ
   - `acks.ts` — 1日チェックの承認（settings の `ack:YYYY-MM-DD` に承認した警告の文言を JSON 配列で保存）。承認済みは `dayMark` の印・件数に数えない
   - `prompt.ts` — 生成AIのチャットに貼る献立の相談文 `buildPrompt`（期間・離乳期 `weaning_phase`・ストック残・既食/未食・ルール・予定・答え方）。新食材を入れない指定もできる
   - `report.ts` — きろく PDF（たべものずかん）の内容 `buildReport`（食べた食材・はじめて食べた日・年表・カレンダー）
+  - `copy.ts` — 回の献立を文字にする `mealText`（LINE で確認する用。献立の各回の見出しの「📋」でコピー）
   - `dates.ts` — 日付は常に `YYYY-MM-DD` 文字列で扱う（`today()`, `addDays`, `weekStart` は月曜始まり）
-- `screens/` — `MenuDay`（日の献立・1日チェック（警告ごとに「承認」、承認済みは下に灰色で残す）・週ストリップ・横スワイプで日移動（左→翌日・右→前日）・今日以外を見ているときは日付の横に「今日に戻る」・自動配置・いちばん下に「AI に献立を相談する文章を作る」＝`AiPrompt`）、`MenuWeek`（週一覧・定期食材トラッカー）、`SlotSheet`（ストック選択と追加時の警告プレビュー）、`EatenSheet`、`Stocks`（一覧・作るものリスト・登録フォーム）、`Ingredients`、`Settings`（離乳期の切替、きろく PDF＝`Report`：条件シートと印刷用の画面。`window.print()` と `@media print` で PDF にする）+ `RulesSettings`、`Setup`
+- `screens/` — `MenuDay`（日の献立・各回の見出しに献立をコピーする「📋」・1日チェック（警告ごとに「承認」、承認済みは下に灰色で残す）・週ストリップ・横スワイプで日移動（左→翌日・右→前日）・今日以外を見ているときは日付の横に「今日に戻る」・自動配置・いちばん下に「AI に献立を相談する文章を作る」＝`AiPrompt`）、`MenuWeek`（週一覧・定期食材トラッカー）、`SlotSheet`（ストック選択と追加時の警告プレビュー）、`EatenSheet`、`Stocks`（一覧・作るものリスト・登録フォーム）、`Ingredients`、`Settings`（離乳期の切替、きろく PDF＝`Report`：条件シートと印刷用の画面。`window.print()` と `@media print` で PDF にする）+ `RulesSettings`、`Setup`
 
 ## データ（スプレッドシート）
 
