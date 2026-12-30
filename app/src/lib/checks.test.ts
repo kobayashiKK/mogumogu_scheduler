@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { splitApproved } from './acks';
 import { autoPlace } from './auto';
 import { addedAlerts, dayChecks, makeCtx, newFoodDates } from './checks';
-import { applyRecords, stageSuggestions } from './record';
+import { applyRecords, stageSuggestions, unrecordedMeals } from './record';
 import type { AllData, Ingredient, Menu, Stock } from './types';
 
 const ing = (id: string, nutrition: Ingredient['nutrition'], o: Partial<Ingredient> = {}): Ingredient => ({
@@ -172,6 +172,33 @@ describe('applyRecords', () => {
     const d2 = { ...d, menus: [r.menus[0], m2], stocks: d.stocks.map((s) => (s.id === 's_broc' ? r.stocks[0] : s)) };
     const back = applyRecords(makeCtx(d2), [{ menu: r.menus[0], eaten: 'skipped', reaction: '' }]);
     expect(back.stocks[0].quantity).toBe('10');
+  });
+  it('昨日までの未記録の回を古い順に集める（今日・記録済み・回数の範囲外・14日より前は除く）', () => {
+    const d = fixture([
+      menu('2026-12-12', 1, 'staple', 's_rice'), // 今日
+      menu('2026-12-11', 2, 'staple', 's_rice'),
+      menu('2026-12-11', 1, 'staple', 's_rice', { eaten: 'eaten' }),
+      menu('2026-12-11', 1, 'side', 's_carrot'), // 同じ回の一部だけ未記録
+      menu('2026-12-10', 1, 'staple', 's_rice', { eaten: 'skipped' }),
+      menu('2026-12-10', 3, 'staple', 's_rice'), // 2回食なので画面に出ない回
+      menu('2026-12-10', 2, 'staple', 's_none'), // 削除されたストック
+      menu('2026-11-28', 1, 'staple', 's_rice'), menu('2026-11-28', 1, 'main', 's_tofu'),
+      menu('2026-11-27', 1, 'staple', 's_rice'),
+    ]);
+    const r = unrecordedMeals(makeCtx(d), '2026-12-12');
+    expect(r.map((x) => `${x.date}:${x.meal}:${x.menus.map((m) => m.stock_id)}`)).toEqual([
+      '2026-11-28:1:s_rice,s_tofu', '2026-12-11:1:s_carrot', '2026-12-11:2:s_rice',
+    ]);
+  });
+  it('何日分かをまとめて記録すると在庫は合計で減り、初回日は実際に食べた最初の日になる', () => {
+    const ms = ['2026-12-07', '2026-12-08', '2026-12-09'].map((dt) => menu(dt, 1, 'side', 's_broc'));
+    const r = applyRecords(makeCtx(fixture(ms)), [
+      { menu: ms[0], eaten: 'skipped', reaction: '' },
+      { menu: ms[1], eaten: 'eaten', reaction: 'watch' },
+      { menu: ms[2], eaten: 'partial', reaction: 'none' },
+    ]);
+    expect(r.stocks.map((s) => `${s.id}:${s.quantity}`)).toEqual(['s_broc:8']);
+    expect(r.ingredients.map((i) => `${i.id}:${i.status}:${i.first_date}`)).toEqual(['broc:watching:2026-12-08']);
   });
   it('段階を3回クリアしたら次の段階を提案', () => {
     const ms = ['2026-12-01', '2026-12-03', '2026-12-05'].map((dt) => menu(dt, 1, 'main', 's_yolk', { stage_index: '0', eaten: 'eaten', reaction: 'none' }));

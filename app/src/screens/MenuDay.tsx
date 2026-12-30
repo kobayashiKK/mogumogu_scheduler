@@ -7,14 +7,14 @@ import { dayChecks, newIngredientsOn, worstLevel, type Alert, type Ctx } from '.
 import { addDays, labelMD, parseDate, shortMD, today, weekDays, weekStart, DOW } from '../lib/dates';
 import { newId } from '../lib/ids';
 import { amountLabel, isTrue, mealNutrition, mealsPerDay, menusOf, stockIngredients } from '../lib/model';
-import { stageSuggestions } from '../lib/record';
+import { stageSuggestions, unrecordedMeals } from '../lib/record';
 import { parseStages, stagesEnabled } from '../lib/rules';
 import { store, useStore } from '../lib/store';
 import type { Menu, Slot } from '../lib/types';
 import { SLOTS } from '../lib/types';
 import { useCtx } from '../lib/useCtx';
 import { AiPrompt } from './AiPrompt';
-import { EatenSheet } from './EatenSheet';
+import { EatenBulkSheet, EatenSheet } from './EatenSheet';
 import { SlotSheet } from './SlotSheet';
 
 const MARK: Record<string, { mark: string; cls: string }> = {
@@ -61,6 +61,7 @@ export function MenuDay({ date, setDate }: { date: string; setDate: (d: string) 
   }
   const [chipTarget, setChipTarget] = useState<Menu | null>(null);
   const [eatTarget, setEatTarget] = useState<number | null>(null);
+  const [bulkOpen, setBulkOpen] = useState(false);
   const [countChange, setCountChange] = useState<number | null>(null);
   const [aiOpen, setAiOpen] = useState(false);
   const [auto, setAuto] = useState<AutoResult | null>(null);
@@ -73,6 +74,7 @@ export function MenuDay({ date, setDate }: { date: string; setDate: (d: string) 
   const { open: alerts, approved } = useMemo(() => splitApproved(data, date, allAlerts), [data, date, allAlerts]);
   const news = useMemo(() => newIngredientsOn(ctx, date, nfd), [ctx, nfd, date]);
   const suggestions = useMemo(() => stageSuggestions(ctx), [ctx]);
+  const unrecorded = useMemo(() => unrecordedMeals(ctx, t), [ctx, t]);
 
   /** 1日チェックの警告を承認する／承認を取り消す */
   function approve(a: Alert, on: boolean) {
@@ -161,6 +163,15 @@ export function MenuDay({ date, setDate }: { date: string; setDate: (d: string) 
         </b>
         <button className="meals-btn" aria-label="食事回数を変更" onClick={() => setCountChange(n)}>{n}回食 ▾</button>
       </div>
+
+      {unrecorded.length > 0 && (
+        <div className="alerts" style={{ marginBottom: 8 }}>
+          <div className="a-warn ack-row">
+            <span>未記録の回が{unrecorded.length}件あります（在庫がまだ減っていません）</span>
+            <button className="ack-btn" onClick={() => setBulkOpen(true)}>まとめて記録</button>
+          </div>
+        </div>
+      )}
 
       {suggestions.length > 0 && (
         <div className="alerts" style={{ marginBottom: 8 }}>
@@ -266,6 +277,7 @@ export function MenuDay({ date, setDate }: { date: string; setDate: (d: string) 
       {slotTarget && <SlotSheet date={date} meal={slotTarget.meal} slot={slotTarget.slot} onClose={() => setSlotTarget(null)} />}
       {chipTarget && <ChipSheet menu={chipTarget} onClose={() => setChipTarget(null)} />}
       {eatTarget && <EatenSheet date={date} meal={eatTarget} onClose={() => setEatTarget(null)} />}
+      {bulkOpen && <EatenBulkSheet onClose={() => setBulkOpen(false)} />}
       {aiOpen && <AiPrompt date={date} onClose={() => setAiOpen(false)} />}
       {auto && <AutoDialog result={auto} ws={ws} onApply={() => applyAuto(auto)} onClose={() => setAuto(null)} />}
       {countChange && (

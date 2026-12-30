@@ -1,7 +1,8 @@
 // 食べた記録（Phase 3）：在庫を減らし、新食材の初回日・状態を記録する
 import { changeQty } from './batches';
 import type { Ctx } from './checks';
-import { menuIngredients, newFoodDates } from './checks';
+import { dayMenus, menuIngredients, newFoodDates } from './checks';
+import { addDays, today } from './dates';
 import { stockIngredients } from './model';
 import { parseStages, stageAdvanceCount, stagesEnabled } from './rules';
 import type { Ingredient, Menu, Stock } from './types';
@@ -17,8 +18,40 @@ export interface RecordInput {
 
 const consumed = (e: Eaten) => e === 'eaten' || e === 'partial';
 
+/** 記録したあとの献立で見たコンテキスト（食べなかった日を除いて「はじめて食べた日」を決めるため） */
+export function recordedCtx(ctx: Ctx, inputs: RecordInput[]): Ctx {
+  const eaten = new Map(inputs.map((x) => [x.menu.id, x.eaten]));
+  return { ...ctx, data: { ...ctx.data, menus: ctx.data.menus.map((m) => ({ ...m, eaten: eaten.get(m.id) ?? m.eaten })) } };
+}
+
+/** 記録漏れを探す日数（昨日からさかのぼる）。読み込む範囲（今週の月曜の14日前から）に必ず収まる長さ */
+export const UNRECORDED_DAYS = 14;
+
+export interface UnrecordedMeal {
+  date: string;
+  meal: number;
+  /** その回のうち、まだ記録していない献立 */
+  menus: Menu[];
+}
+
+/** 昨日までの「食べた？」を記録していない回（古い順）。今日の分はまだ食べていないかもしれないので含めない */
+export function unrecordedMeals(ctx: Ctx, now = today()): UnrecordedMeal[] {
+  const out: UnrecordedMeal[] = [];
+  for (let d = UNRECORDED_DAYS; d >= 1; d--) {
+    const date = addDays(now, -d);
+    for (const m of dayMenus(ctx, date)) {
+      if ((m.eaten && m.eaten !== 'planned') || !ctx.stocks.has(m.stock_id)) continue;
+      const meal = Number(m.meal_no);
+      const last = out[out.length - 1];
+      if (last && last.date === date && last.meal === meal) last.menus.push(m);
+      else out.push({ date, meal, menus: [m] });
+    }
+  }
+  return out;
+}
+
 export function applyRecords(ctx: Ctx, inputs: RecordInput[]): { menus: Menu[]; stocks: Stock[]; ingredients: Ingredient[] } {
-  const nfd = newFoodDates(ctx);
+  const nfd = newFoodDates(recordedCtx(ctx, inputs));
   const stockDelta = new Map<string, number>();
   const ingUpdates = new Map<string, Ingredient>();
   const menus: Menu[] = [];

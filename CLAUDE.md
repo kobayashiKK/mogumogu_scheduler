@@ -40,7 +40,7 @@ npx tsc --noEmit # 型チェックだけ
   - `checks.ts` — 1 日のチェック `dayChecks`。コード: `nutrition` `ng` `solo` `dislike` `dup` `new_day` `new_meal` `new_count` `iron` `stage` `stock`、レベルは `err` / `warn` / `info`
   - `rules.ts` — settings シートの JSON（定期食材・新食材の曜日ルール・段階）を読む。段階の機能は `stagesEnabled`（settings の `stages_enabled`、既定は停止中）で切り替え、停止中は提案・C9・段階の選択と表示を出さない
   - `auto.ts` — 週の自動配置 `autoPlace`（ロックされていない auto の予定を置き直す）
-  - `record.ts` — 「食べた？」の記録（在庫を減らす・初回日と状態の更新）、段階を上げる提案
+  - `record.ts` — 「食べた？」の記録（在庫を減らす・初回日と状態の更新）、昨日までの14日間の未記録の回 `unrecordedMeals`、段階を上げる提案
   - `batches.ts` — 作成日ごとの在庫（stocks の `batches` 列「YYYY-MM-DD:個数,…」）。`getBatches`（列が空なら made_date に quantity 個）、`setBatches`（quantity＝合計・made_date＝残りの最古をそろえる）、`addBatch`、`changeQty`（減らすのは古い分から）。在庫を変えるときは quantity を直接書かずにこれを通す
   - `undo.ts` — 保存前の変更の取り消し。`store` が変更前の行（`origin`、キャッシュにも保存）を覚え、`planUndo` / `planUndoAll` で戻す計画を作る（「食べた」の取り消しは在庫・はじめて食べた日も戻す）。明細の「前 → 後」＝`changeDetail`
   - `acks.ts` — 1日チェックの承認（settings の `ack:YYYY-MM-DD` に承認した警告の文言を JSON 配列で保存）。承認済みは `dayMark` の印・件数に数えない
@@ -48,7 +48,7 @@ npx tsc --noEmit # 型チェックだけ
   - `report.ts` — きろく PDF（たべものずかん）の内容 `buildReport`（食べた食材・はじめて食べた日・年表・カレンダー）
   - `copy.ts` — 回の献立を文字にする `mealText`（LINE で確認する用。献立の各回の見出しの「📋」でコピー）
   - `dates.ts` — 日付は常に `YYYY-MM-DD` 文字列で扱う（`today()`, `addDays`, `weekStart` は月曜始まり）
-- `screens/` — `MenuDay`（日の献立・各回の見出しに献立をコピーする「📋」・1日チェック（警告ごとに「承認」、承認済みは下に灰色で残す）・週ストリップ・横スワイプで日移動（左→翌日・右→前日）・今日以外を見ているときは日付の横に「今日に戻る」・自動配置・いちばん下に「AI に献立を相談する文章を作る」＝`AiPrompt`）、`MenuWeek`（週一覧・定期食材トラッカー）、`SlotSheet`（ストック選択。複数選んでまとめて追加でき、どれも1個ずつ。追加時の警告プレビューは `checks.addedAlerts` で選んだもの全部を入れた状態で出す）、`EatenSheet`、`Stocks`（一覧・作るものリスト・登録フォーム）、`Ingredients`、`Settings`（離乳期の切替、きろく PDF＝`Report`：条件シートと印刷用の画面。`window.print()` と `@media print` で PDF にする）+ `RulesSettings`、`Setup`
+- `screens/` — `MenuDay`（日の献立・各回の見出しに献立をコピーする「📋」・1日チェック（警告ごとに「承認」、承認済みは下に灰色で残す）・週ストリップ・横スワイプで日移動（左→翌日・右→前日）・今日以外を見ているときは日付の横に「今日に戻る」・自動配置・未記録の回があれば上にお知らせと「まとめて記録」・いちばん下に「AI に献立を相談する文章を作る」＝`AiPrompt`）、`MenuWeek`（週一覧・定期食材トラッカー）、`SlotSheet`（ストック選択。複数選んでまとめて追加でき、どれも1個ずつ。追加時の警告プレビューは `checks.addedAlerts` で選んだもの全部を入れた状態で出す）、`EatenSheet`（1回分の記録と、記録漏れをまとめて記録する `EatenBulkSheet`）、`Stocks`（一覧・作るものリスト・登録フォーム）、`Ingredients`、`Settings`（離乳期の切替、きろく PDF＝`Report`：条件シートと印刷用の画面。`window.print()` と `@media print` で PDF にする）+ `RulesSettings`、`Setup`
 
 ## データ（スプレッドシート）
 
