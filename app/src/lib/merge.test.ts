@@ -53,6 +53,20 @@ describe('最新データとの突き合わせ', () => {
     const r2 = run(st2, all([stk({ ...ate1, ...mama })], [mnu({ eaten: 'eaten', ...mama }), mnu({ id: 'm2', meal_no: '2' })]));
     expect(r2.next.data.stocks[0].quantity).toBe('3');
   });
+  it('片方が在庫を変えずに記録していたら、同じ回でもう減らさず、印は相手の記録に合わせる', () => {
+    const kept = { eaten: 'eaten', note: '［在庫は変えずに記録］' };
+    // 相手が在庫を4に直して「変えない」で記録、自分は減らして記録
+    const a = run(local([['menus', mnu(), mnu({ eaten: 'eaten' })], ['stocks', stk(), stk(ate1)]]), all([stk({ ...ate1, ...mama })], [mnu({ ...kept, ...mama })]));
+    expect(a.next.data.stocks[0].quantity).toBe('4');
+    expect(a.next.data.menus[0].note).toBe(kept.note);
+    // 相手が減らして記録、自分は「変えない」で記録
+    const b = run(local([['menus', mnu(), mnu(kept)]]), all([stk({ ...ate1, ...mama })], [mnu({ eaten: 'eaten', ...mama })]));
+    expect(b.next.data.stocks[0].quantity).toBe('4');
+    expect(b.next.data.menus[0].note).toBe('');
+    // 相手がまだ記録していなければ、自分の印を残す
+    const c = run(local([['menus', mnu(), mnu(kept)]]), all([stk()], [mnu()]));
+    expect(c.next.data.menus[0].note).toBe(kept.note);
+  });
   it('在庫0のまま2人が「食べた」を記録しても、在庫は増えない', () => {
     const zero = { quantity: '0', batches: '' };
     const st = local([['menus', mnu(), mnu({ eaten: 'eaten' })], ['stocks', stk(zero), stk(zero)]]);

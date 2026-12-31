@@ -3,7 +3,7 @@ import { changeQty } from './batches';
 import type { Ctx } from './checks';
 import { dayMenus, menuIngredients, newFoodDates } from './checks';
 import { addDays, today } from './dates';
-import { stockIngredients } from './model';
+import { isEaten, stockIngredients, usedQty, withStockKept } from './model';
 import { parseStages, stageAdvanceCount, stagesEnabled } from './rules';
 import type { Ingredient, Menu, Stock } from './types';
 
@@ -14,9 +14,9 @@ export interface RecordInput {
   menu: Menu;
   eaten: Eaten;
   reaction: Reaction;
+  /** 在庫は変えずに記録する（もう手で実物に合わせてあるとき）。すでに在庫を減らしてある記録には効かない */
+  keepStock?: boolean;
 }
-
-const consumed = (e: Eaten) => e === 'eaten' || e === 'partial';
 
 /** 記録したあとの献立で見たコンテキスト（食べなかった日を除いて「はじめて食べた日」を決めるため） */
 export function recordedCtx(ctx: Ctx, inputs: RecordInput[]): Ctx {
@@ -56,12 +56,11 @@ export function applyRecords(ctx: Ctx, inputs: RecordInput[]): { menus: Menu[]; 
   const ingUpdates = new Map<string, Ingredient>();
   const menus: Menu[] = [];
 
-  for (const { menu, eaten, reaction } of inputs) {
-    const was = consumed(menu.eaten);
-    const now = consumed(eaten);
-    const qty = Number(menu.qty) || 1;
-    if (was !== now) stockDelta.set(menu.stock_id, (stockDelta.get(menu.stock_id) ?? 0) + (now ? -qty : qty));
-    menus.push({ ...menu, eaten, reaction: now ? reaction : '' });
+  for (const { menu, eaten, reaction, keepStock } of inputs) {
+    const now = isEaten({ eaten });
+    const row = withStockKept({ ...menu, eaten, reaction: now ? reaction : '' }, now && !!keepStock && usedQty(menu) === 0);
+    stockDelta.set(menu.stock_id, (stockDelta.get(menu.stock_id) ?? 0) + usedQty(menu) - usedQty(row));
+    menus.push(row);
 
     if (!now) continue;
     for (const i of menuIngredients(ctx, menu)) {

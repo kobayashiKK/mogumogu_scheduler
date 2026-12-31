@@ -55,6 +55,19 @@ describe('保存前の変更の取り消し', () => {
     expect(p.next.data.stocks[0]).toMatchObject({ quantity: '4', made_date: '2026-12-01', batches: '2026-12-01:1,2026-12-05:3' });
     expect(p.next.data.ingredients[0]).toMatchObject({ status: 'untried', first_date: '' });
   });
+  it('在庫を変えずにつけた記録を取り消しても、手で直した在庫はそのまま', () => {
+    const st = state([
+      { sheet: 'menus', before: mnu({}), after: mnu({ eaten: 'eaten', note: '［在庫は変えずに記録］' }) },
+      { sheet: 'stocks', before: stk({}), after: stk({ quantity: '3', made_date: '2026-12-05', batches: '2026-12-05:3' }) },
+      { sheet: 'ingredients', before: ing({ status: 'untried', first_date: '' }), after: ing({ status: 'tried', first_date: '2026-12-10' }) },
+    ]);
+    expect(changeDetail(st.pending['menus:m1'], st.origin['menus:m1'], st.data)).toBe('予定 → 完食・在庫は変えない');
+    const p = planUndo(st, 'menus:m1');
+    expect(p.next.data.stocks[0].quantity).toBe('3');
+    expect(p.next.data.ingredients[0]).toMatchObject({ status: 'untried', first_date: '' });
+    // 在庫の変更だけを取り消しても、記録は残る
+    expect(planUndo(st, 'stocks:s1').next.data.menus[0].eaten).toBe('eaten');
+  });
   it('在庫をほかにも変えていたら、記録の分だけ戻して在庫の変更は残す', () => {
     const st = state([
       { sheet: 'menus', before: mnu({}), after: mnu({ eaten: 'eaten' }) },

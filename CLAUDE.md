@@ -40,7 +40,7 @@ npx tsc --noEmit # 型チェックだけ
   - `checks.ts` — 1 日のチェック `dayChecks`。コード: `nutrition` `ng` `solo` `dislike` `dup` `new_day` `new_meal` `new_count` `iron` `stage` `stock`、レベルは `err` / `warn` / `info`
   - `rules.ts` — settings シートの JSON（定期食材・新食材の曜日ルール・段階）を読む。段階の機能は `stagesEnabled`（settings の `stages_enabled`、既定は停止中）で切り替え、停止中は提案・C9・段階の選択と表示を出さない
   - `auto.ts` — 週の自動配置 `autoPlace`（ロックされていない auto の予定を置き直す）
-  - `record.ts` — 「食べた？」の記録（在庫を減らす・初回日と状態の更新）、昨日までの14日間の未記録の回 `unrecordedMeals`、段階を上げる提案
+  - `record.ts` — 「食べた？」の記録（在庫を減らす・初回日と状態の更新。昨日以前の回は `keepStock` で在庫を変えずに記録でき、menus の `note` に印を入れる＝`model.isStockKept`。在庫をいくつ減らした記録かは `eaten` ではなく `model.usedQty` で見る）、昨日までの14日間の未記録の回 `unrecordedMeals`、段階を上げる提案
   - `batches.ts` — 作成日ごとの在庫（stocks の `batches` 列「YYYY-MM-DD:個数,…」）。`getBatches`（列が空なら made_date に quantity 個）、`setBatches`（quantity＝合計・made_date＝残りの最古をそろえる）、`addBatch`、`changeQty`（減らすのは古い分から）。在庫を変えるときは quantity を直接書かずにこれを通す
   - `undo.ts` — 保存前の変更の取り消し。`store` が変更前の行（`origin`、キャッシュにも保存）を覚え、`planUndo` / `planUndoAll` で戻す計画を作る（「食べた」の取り消しは在庫・はじめて食べた日も戻す）。明細の「前 → 後」＝`changeDetail`
   - `merge.ts` — 未保存の変更を最新データに載せ直す `mergeLatest`。在庫は上書きではなく増減を当て（`batches.rebaseBatches`）、同じ回の「食べた」の重なりは二重に減らさない。ほかは自分が変えた列だけ。変更前と在庫が違えば `diffs` を返し、`store` が保存・読み直しの前に確認を出す（`stockCheck`）

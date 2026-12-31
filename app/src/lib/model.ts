@@ -147,3 +147,21 @@ export function isDraft(s: Stock): boolean {
 export function isUnmade(s: Stock): boolean {
   return isDraft(s) || (!s.made_date && (Number(s.quantity) || 0) <= 0);
 }
+
+// ───────── 在庫を変えずに記録した献立 ─────────
+/** 在庫を減らさずに「食べた」を記録した印（menus の note に入れる。列を増やさず、シートで見ても分かるように） */
+const KEEP_MARK = '［在庫は変えずに記録］';
+type EatenRow = { eaten?: string; qty?: string; note?: string };
+
+export const isEaten = (m: EatenRow | null | undefined) => m?.eaten === 'eaten' || m?.eaten === 'partial';
+export const isStockKept = (m: EatenRow | null | undefined) => isEaten(m) && !!m?.note?.includes(KEEP_MARK);
+
+/** 印を付ける・外す（ほかのメモは残す） */
+export function withStockKept<T extends EatenRow>(m: T, on: boolean): T {
+  const note = m.note ?? '';
+  if (note.includes(KEEP_MARK) === on) return m;
+  return { ...m, note: on ? note + KEEP_MARK : note.replace(KEEP_MARK, '') };
+}
+
+/** この献立の記録で在庫から減らした数（未記録・食べなかった・在庫を変えずに記録したものは 0） */
+export const usedQty = (m: EatenRow | null | undefined) => (isEaten(m) && !isStockKept(m) ? Number(m?.qty) || 1 : 0);

@@ -2,6 +2,7 @@
 // 在庫は数の上書きではなく「何個増減したか」を最新の在庫に当て、ほかの人の増減と両方を反映する。
 // ほかの列は、自分が変えた列だけを最新の行に当てる。
 import { getBatches, rebaseBatches, setBatches } from './batches';
+import { isEaten, isStockKept, usedQty, withStockKept } from './model';
 import type { AllData, SheetName, Stock } from './types';
 import { keyCol, originOf, pkey, sameRow, type Row, type UndoState } from './undo';
 
@@ -31,7 +32,6 @@ export interface MergeResult {
 }
 
 const qtyOf = (s: Row) => getBatches(s as unknown as Stock).reduce((a, b) => a + b.qty, 0);
-const eatenQty = (m: Row | null | undefined) => (m && (m.eaten === 'eaten' || m.eaten === 'partial') ? Number(m.qty) || 1 : 0);
 const sameStock = (a: Row, b: Row) =>
   JSON.stringify(getBatches(a as unknown as Stock)) === JSON.stringify(getBatches(b as unknown as Stock));
 
@@ -43,6 +43,12 @@ function mergeRow(cur: Row, from: Row, to: Row): Row {
     if ((from[k] ?? '') !== (to[k] ?? '')) out[k] = to[k] ?? '';
   }
   return out;
+}
+
+/** 献立の行。同じ回を相手がもう「食べた」にしていたら、在庫を減らしたかどうかは相手の記録に合わせる */
+function mergeMenu(cur: Row, from: Row, to: Row): Row {
+  const row = mergeRow(cur, from, to);
+  return withStockKept(row, isEaten(row) && isStockKept(isEaten(cur) && !isEaten(from) ? cur : row));
 }
 
 /** 最新の在庫に自分の変更を当てる。個数・作成日の内訳は増減で、名前などは変えた列だけ */
@@ -69,8 +75,9 @@ export function mergeLatest(st: UndoState, latest: AllData, user: string): Merge
     if (c.sheet !== 'menus' || c.op !== 'upsert') continue;
     const o = originOf(st, k);
     const cur = find('menus', c.row.id);
-    if (o === undefined || !cur || !eatenQty(o) === !eatenQty(c.row)) continue;
-    const d = eatenQty(cur) - eatenQty(o);
+    if (o === undefined || !cur || !usedQty(o) === !usedQty(c.row)) continue;
+    // 相手が在庫を変えずに記録した回は、在庫がもう実物に合っているので、自分の分も減らさない
+    const d = (isStockKept(cur) && !isEaten(o) ? usedQty(c.row) : usedQty(cur)) - usedQty(o);
     if (d) corrections.set(c.row.stock_id, (corrections.get(c.row.stock_id) ?? 0) + d);
   }
 
@@ -100,7 +107,7 @@ export function mergeLatest(st: UndoState, latest: AllData, user: string): Merge
     const o = originOf(st, k);
     let row = c.row;
     if (c.op === 'upsert' && cur && o) {
-      row = c.sheet === 'stocks' ? mergeOneStock(id, cur, o, c.row) : mergeRow(cur, o, c.row);
+      row = c.sheet === 'stocks' ? mergeOneStock(id, cur, o, c.row) : (c.sheet === 'menus' ? mergeMenu : mergeRow)(cur, o, c.row);
       if (c.sheet !== 'stocks' && cur.updated_at !== o.updated_at) others++;
     }
     put(c.sheet, id, c.op === 'delete' ? null : row);

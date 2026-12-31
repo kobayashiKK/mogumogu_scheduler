@@ -167,7 +167,7 @@ export function MenuDay({ date, setDate }: { date: string; setDate: (d: string) 
       {unrecorded.length > 0 && (
         <div className="alerts" style={{ marginBottom: 8 }}>
           <div className="a-warn ack-row">
-            <span>未記録の回が{unrecorded.length}件あります（在庫がまだ減っていません）</span>
+            <span>未記録の回が{unrecorded.length}件あります（在庫はまだ減らしていません）</span>
             <button className="ack-btn" onClick={() => setBulkOpen(true)}>まとめて記録</button>
           </div>
         </div>

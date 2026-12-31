@@ -200,6 +200,28 @@ describe('applyRecords', () => {
     expect(r.stocks.map((s) => `${s.id}:${s.quantity}`)).toEqual(['s_broc:8']);
     expect(r.ingredients.map((i) => `${i.id}:${i.status}:${i.first_date}`)).toEqual(['broc:watching:2026-12-08']);
   });
+  it('在庫を変えずに記録できる。あとで取り消しても在庫は増えず、「在庫も減らす」に直せば減る', () => {
+    const m1 = menu('2026-12-07', 1, 'side', 's_broc', { note: 'メモ' });
+    const d = fixture([m1]);
+    const r = applyRecords(makeCtx(d), [{ menu: m1, eaten: 'eaten', reaction: 'none', keepStock: true }]);
+    expect(r.stocks).toEqual([]);
+    expect(r.ingredients.map((i) => `${i.id}:${i.status}:${i.first_date}`)).toEqual(['broc:tried:2026-12-07']);
+    expect(r.menus[0]).toMatchObject({ eaten: 'eaten', note: 'メモ［在庫は変えずに記録］' });
+    const ctx2 = makeCtx({ ...d, menus: r.menus });
+    const skip = applyRecords(ctx2, [{ menu: r.menus[0], eaten: 'skipped', reaction: '' }]);
+    expect(skip.stocks).toEqual([]);
+    expect(skip.menus[0].note).toBe('メモ');
+    expect(applyRecords(ctx2, [{ menu: r.menus[0], eaten: 'partial', reaction: 'none', keepStock: true }]).stocks).toEqual([]);
+    expect(applyRecords(ctx2, [{ menu: r.menus[0], eaten: 'eaten', reaction: 'none' }]).stocks[0].quantity).toBe('9');
+  });
+  it('すでに在庫を減らした記録は、「在庫は変えない」を選んでも食べなかったに直せば戻る', () => {
+    const m1 = menu('2026-12-07', 1, 'staple', 's_rice', { eaten: 'eaten' });
+    const ctx = makeCtx(fixture([m1]));
+    const same = applyRecords(ctx, [{ menu: m1, eaten: 'eaten', reaction: 'none', keepStock: true }]);
+    expect(same.stocks).toEqual([]);
+    expect(same.menus[0].note).toBe('');
+    expect(applyRecords(ctx, [{ menu: m1, eaten: 'skipped', reaction: '', keepStock: true }]).stocks[0].quantity).toBe('11');
+  });
   it('段階を3回クリアしたら次の段階を提案', () => {
     const ms = ['2026-12-01', '2026-12-03', '2026-12-05'].map((dt) => menu(dt, 1, 'main', 's_yolk', { stage_index: '0', eaten: 'eaten', reaction: 'none' }));
     // 段階の機能が停止中（既定）なら提案しない

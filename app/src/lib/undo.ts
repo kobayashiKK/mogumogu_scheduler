@@ -3,6 +3,7 @@
 // 「食べた」の記録は在庫と食材（はじめて食べた日）も一緒に変えるので、それも合わせて戻す。
 import { changeQty } from './batches';
 import { labelMD } from './dates';
+import { isEaten, isStockKept, usedQty } from './model';
 import type { AllData, Change, SheetName, Stock } from './types';
 import { SLOTS } from './types';
 
@@ -27,7 +28,6 @@ export interface UndoPlan {
 export const keyCol = (sheet: SheetName) => (sheet === 'settings' ? 'key' : 'id');
 export const pkey = (sheet: SheetName, id: string) => `${sheet}:${id}`;
 
-const consumed = (e?: string) => e === 'eaten' || e === 'partial';
 const SKIP = new Set(['updated_at', 'updated_by']);
 
 /** updated_at などを除いて同じ内容か（無い列は空として比べる） */
@@ -113,13 +113,11 @@ class Draft {
     if (!c || c.sheet !== 'menus' || c.op !== 'upsert') return;
     const o = originOf(this.base, k);
     if (o === undefined) return;
-    const was = consumed(o?.eaten);
-    const now = consumed(c.row.eaten);
-    if (was === now) return;
+    const now = usedQty(c.row) > 0;
     const qty = Number(c.row.qty) || 1;
 
     const sk = pkey('stocks', c.row.stock_id);
-    const s = this.pending[sk] && this.row('stocks', c.row.stock_id);
+    const s = usedQty(o) > 0 !== now && this.pending[sk] && this.row('stocks', c.row.stock_id);
     if (s) {
       let ns = changeQty(s as unknown as Stock, now ? qty : -qty) as unknown as Row;
       const so = this.origin[sk];
@@ -129,8 +127,8 @@ class Draft {
       this.adjust('stocks', ns);
     }
 
-    if (!now) return;
-    const ids = (this.row('stocks', c.row.stock_id)?.ingredient_ids ?? s?.ingredient_ids ?? '').split(',').filter(Boolean);
+    if (!isEaten(c.row) || isEaten(o)) return;
+    const ids = (this.row('stocks', c.row.stock_id)?.ingredient_ids ?? '').split(',').filter(Boolean);
     for (const id of ids) {
       const ik = pkey('ingredients', id);
       const i = this.pending[ik] && this.row('ingredients', id);
@@ -157,7 +155,7 @@ export function planUndo(st: UndoState, k: string): UndoPlan {
     for (const [mk, m] of Object.entries(st.pending)) {
       if (m.sheet !== 'menus' || m.op !== 'upsert' || m.row.stock_id !== c.row.id) continue;
       const o = originOf(st, mk);
-      if (o === undefined || consumed(o?.eaten) === consumed(m.row.eaten)) continue;
+      if (o === undefined || usedQty(o) > 0 === usedQty(m.row) > 0) continue;
       d.effects.push(`献立 ${menuText(m.row, st.data)} の記録も取り消す`);
       d.undoMenuEffects(mk);
       d.revert(mk);
@@ -190,6 +188,7 @@ export function changeDetail(c: Change, o: Row | null | undefined, data: AllData
   switch (c.sheet) {
     case 'menus':
       if (ch('eaten')) out.push(`${EATEN_JA[o.eaten] ?? '予定'} → ${EATEN_JA[r.eaten] ?? '予定'}`);
+      if (isStockKept(r) !== isStockKept(o)) out.push(isStockKept(r) ? '在庫は変えない' : isEaten(r) ? '在庫も減らす' : '在庫はそのまま');
       if (ch('stock_id') || ch('date') || ch('meal_no') || ch('slot')) out.push(`元：${menuText(o, data)}`);
       if (ch('qty')) out.push(`個数 ${o.qty || 1} → ${r.qty || 1}`);
       break;
