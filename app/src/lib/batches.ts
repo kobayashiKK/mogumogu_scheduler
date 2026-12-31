@@ -88,3 +88,34 @@ export function addToNewest(s: Stock, d: number): Stock {
   list[list.length - 1] = { ...list[list.length - 1], qty: list[list.length - 1].qty + d };
   return setBatches(s, list);
 }
+
+/**
+ * from → to の増減を、最新の在庫 cur に当て直した作成日ごとの在庫。増えた分はその作成日に足し、
+ * 減った分はその作成日から（足りなければ古い分から）減らす。0 より小さくはしない。
+ * correction は増減に足す補正（同じ回の「食べた」が相手側でも記録済みのとき、その分を減らさないため）。
+ */
+export function rebaseBatches(cur: Stock, from: Stock, to: Stock, correction = 0): Batch[] {
+  const diff = new Map<string, number>();
+  for (const b of getBatches(from)) diff.set(b.date, -b.qty);
+  for (const b of getBatches(to)) diff.set(b.date, (diff.get(b.date) ?? 0) + b.qty);
+  const adds = normalize([...diff].map(([date, qty]) => ({ date, qty })));
+  let cuts = normalize([...diff].map(([date, qty]) => ({ date, qty: -qty })));
+  const total = (l: Batch[]) => l.reduce((a, b) => a + b.qty, 0);
+  let back = Math.max(0, correction);
+  let more = Math.max(0, -correction);
+  // 在庫 0 で頭打ちになって減らせなかった分まで戻さない
+  if (!getBatches(to).length) back = Math.min(back, total(cuts));
+  const canceled = Math.min(back, total(cuts));
+  cuts = takeOldest(cuts, canceled);
+  back -= canceled;
+
+  let list = normalize([...getBatches(cur), ...adds]);
+  if (back > 0) list = list.length ? list.map((b, i) => (i ? b : { ...b, qty: b.qty + back })) : [{ date: cur.made_date ?? '', qty: back }];
+  for (const c of cuts) {
+    const hit = list.find((b) => b.date === c.date);
+    const t = Math.min(hit?.qty ?? 0, c.qty);
+    list = list.map((b) => (b === hit ? { ...b, qty: b.qty - t } : b));
+    more += c.qty - t;
+  }
+  return normalize(takeOldest(list, more));
+}

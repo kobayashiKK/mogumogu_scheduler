@@ -2,6 +2,7 @@
 import { useSyncExternalStore } from 'react';
 import { ApiError, createApi, type Api, type Connection } from './api';
 import { addDays, today, weekStart } from './dates';
+import { mergeLatest, type MergeResult } from './merge';
 import type { AllData, Change, Conflict, Menu, RowBySheet, SheetName } from './types';
 import { keyCol, pkey, planUndo, planUndoAll, type Origin, type UndoPlan, type UndoState } from './undo';
 
@@ -22,6 +23,8 @@ export interface State {
   saving: boolean;
   error: string | null;
   conflicts: Conflict[] | null;
+  /** シートの在庫数が、変更前に見ていた数と違うときの確認。save=true なら反映したあと保存まで行う */
+  stockCheck: { result: MergeResult; loaded: { from: string; to: string }; save: boolean } | null;
   toast: string | null;
 }
 
@@ -58,6 +61,7 @@ class Store {
       saving: false,
       error: null,
       conflicts: null,
+      stockCheck: null,
       toast: null,
     };
     if (conn) this.api = createApi(conn);
@@ -119,35 +123,37 @@ class Store {
   }
 
   // ───────── 読込 ─────────
-  /** 表示週の前後2週を読み込む。discardPending=false なら未保存の変更を最新データの上に載せ直す */
+  /** 未保存の献立の日付まで広げた読込範囲（変更前の行と比べるため） */
+  private withPending(range: { from: string; to: string }) {
+    const dates = Object.values(this.state.pending).filter((c) => c.sheet === 'menus').map((c) => c.row.date);
+    return { from: [range.from, ...dates].sort()[0], to: [range.to, ...dates].sort().at(-1)! };
+  }
+
+  private merge(latest: AllData): MergeResult {
+    return mergeLatest(this.undoState(), latest, this.state.conn?.user ?? '');
+  }
+
+  /**
+   * 表示週の前後2週を読み込む。discardPending=false なら未保存の変更を最新データの上に載せ直す。
+   * 変更中のストックの在庫数がシートで変わっていたら、載せ直す前に確認を出す
+   */
   async reload(discardPending = false, around = today()) {
     if (!this.api) return;
-    const from = addDays(weekStart(around), -14);
-    const to = addDays(weekStart(around), 20);
+    const week = { from: addDays(weekStart(around), -14), to: addDays(weekStart(around), 20) };
+    const loaded = discardPending ? week : this.withPending(week);
     this.set({ loading: true, error: null });
     try {
-      const data = await this.api.getAll(from, to);
-      let pending = this.state.pending;
-      let origin: Origin = {};
+      const latest = await this.api.getAll(loaded.from, loaded.to);
       if (discardPending) {
-        pending = {};
-      } else {
-        // 最新の updated_at を基準にし直す（＝上書きする）
-        pending = Object.fromEntries(
-          Object.entries(pending).map(([k, c]) => {
-            const cur = (data[c.sheet] as unknown as Record<string, string>[]).find(
-              (r) => r[keyCol(c.sheet)] === c.row[keyCol(c.sheet)],
-            );
-            origin[k] = cur ? { ...cur } : null; // 取り消したら最新の内容に戻す
-            return [k, { ...c, base_updated_at: cur?.updated_at }];
-          }),
-        );
-        data.menus = mergePending(data.menus, pending, 'menus');
-        for (const s of ['ingredients', 'stocks', 'meal_counts', 'settings'] as const) {
-          (data as unknown as Record<string, unknown>)[s] = mergePending(data[s] as never, pending, s);
-        }
+        this.set({ data: latest, pending: {}, origin: {}, loaded, loading: false, conflicts: null, stockCheck: null }, true);
+        return;
       }
-      this.set({ data, pending, origin, loaded: { from, to }, loading: false, conflicts: null }, true);
+      const result = this.merge(latest);
+      if (result.diffs.length) {
+        this.set({ loading: false, conflicts: null, stockCheck: { result, loaded, save: false } });
+        return;
+      }
+      this.set({ ...result.next, loaded, loading: false, conflicts: null }, true);
     } catch (e) {
       this.set({ loading: false, error: errMsg(e) });
     }
@@ -227,10 +233,54 @@ class Store {
   }
 
   // ───────── 保存 ─────────
-  async save(force = false) {
+  /**
+   * 在庫が動く変更を含むときは、送る前にシートの最新の在庫数と比べ、変更前に見ていた数と違えば確認を出す。
+   * merge=true なら、競合した行も最新の内容に自分の変更を載せ直してから送る
+   */
+  async save(merge = false) {
+    if (!this.api || !this.state.conn || this.state.saving) return;
+    if (!Object.keys(this.state.pending).length) return;
+    const checkStock = Object.values(this.state.pending).some((c) => c.sheet === 'stocks' && c.op === 'upsert');
+    if (merge || checkStock) {
+      this.set({ saving: true, error: null, conflicts: null });
+      try {
+        const base = this.state.loaded ?? { from: addDays(weekStart(today()), -14), to: addDays(weekStart(today()), 20) };
+        const loaded = this.withPending(base);
+        const result = this.merge(await this.api.getAll(loaded.from, loaded.to));
+        if (result.diffs.length) {
+          this.set({ saving: false, stockCheck: { result, loaded, save: true } });
+          return;
+        }
+        if (merge) this.set({ ...result.next, loaded }, true);
+      } catch (e) {
+        this.set({ saving: false, error: errMsg(e) });
+        return;
+      }
+    }
+    await this.send();
+  }
+
+  /** 在庫の確認で「両方を反映」 */
+  async acceptStockCheck() {
+    const c = this.state.stockCheck;
+    if (!c) return;
+    this.set({ ...c.result.next, loaded: c.loaded, stockCheck: null, undoToast: null }, true);
+    if (c.save) await this.send();
+    else this.toast('両方の変更を反映しました（まだ保存していません）');
+  }
+
+  dismissStockCheck() {
+    this.set({ stockCheck: null });
+  }
+
+  private async send() {
     if (!this.api || !this.state.conn) return;
-    const changes = Object.values(this.state.pending).map((c) => (force ? { ...c, base_updated_at: undefined } : c));
-    if (!changes.length) return;
+    const changes = Object.values(this.state.pending);
+    if (!changes.length) {
+      this.set({ saving: false, undoToast: null });
+      this.toast('保存しました');
+      return;
+    }
     this.set({ saving: true, error: null });
     try {
       const res = await this.api.save(changes, this.state.conn.user);
@@ -287,17 +337,6 @@ class Store {
   dismissConflicts() {
     this.set({ conflicts: null });
   }
-}
-
-function mergePending<T>(rows: T[], pending: Record<string, Change>, sheet: SheetName): T[] {
-  const k = keyCol(sheet);
-  let out = rows as unknown as Record<string, string>[];
-  for (const c of Object.values(pending)) {
-    if (c.sheet !== sheet) continue;
-    out = out.filter((r) => r[k] !== c.row[k]);
-    if (c.op === 'upsert') out.push(c.row);
-  }
-  return out as unknown as T[];
 }
 
 function errMsg(e: unknown): string {

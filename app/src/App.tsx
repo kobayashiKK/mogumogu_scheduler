@@ -62,6 +62,7 @@ function Main() {
   const loading = useStore((s) => s.loading);
   const error = useStore((s) => s.error);
   const conflicts = useStore((s) => s.conflicts);
+  const stockCheck = useStore((s) => s.stockCheck);
   const toast = useStore((s) => s.toast);
   const conn = useStore((s) => s.conn);
   const pendingCount = Object.keys(pending).length;
@@ -103,10 +104,10 @@ function Main() {
 
   async function refresh() {
     const n = Object.keys(store.getState().pending).length;
-    if (n && !window.confirm(`未保存の変更が${n}件あります。\n最新を読み込んで、その上に自分の変更を残します。\n（同じ所をほかの人が直していたら、保存したときに自分の変更で上書きされます）`)) return;
+    if (n && !window.confirm(`未保存の変更が${n}件あります。\n最新を読み込んで、その上に自分の変更を残します。\n（在庫の数は両方の増減を反映します。ほかは、同じ項目をほかの人も直していたら自分の変更が優先されます）`)) return;
     lastLoad = Date.now();
     await store.reload(false, date);
-    if (!store.getState().error) store.toast('最新の内容にしました');
+    if (!store.getState().error && !store.getState().stockCheck) store.toast('最新の内容にしました');
   }
 
   const tab = nav.tab === 'week' ? 'menu' : nav.tab;
@@ -222,13 +223,37 @@ function Main() {
         ))}
       </nav>
 
+      {stockCheck && (
+        <Dialog>
+          <h2>在庫がほかで変わっています</h2>
+          <p style={{ fontSize: 13 }}>変更を始めたあとに、スプレッドシートの在庫数が変わりました。</p>
+          <div style={{ maxHeight: '45dvh', overflowY: 'auto' }}>
+            {stockCheck.result.diffs.map((d) => (
+              <div className="auto" key={d.id} style={{ marginTop: 8 }}>
+                <b>{d.name}</b>
+                <div>シート：{d.before}個 → {d.sheet}個（{d.by ? `${d.by}さんが更新` : 'シートで直接変更'}）</div>
+                <div>あなたの変更：{d.mine === 0 ? '個数はそのまま' : `${Math.abs(d.mine)}個${d.mine > 0 ? '増やす' : '減らす'}`}</div>
+                {d.duplicated && <div>※ 同じ回の「食べた」が記録済みなので、その分は二重に減らしません</div>}
+                <div>両方を反映：<b>{d.result}個</b></div>
+              </div>
+            ))}
+          </div>
+          {stockCheck.result.others > 0 && (
+            <p className="muted" style={{ marginTop: 8 }}>ほかに {stockCheck.result.others}件、同じデータが更新されています。あなたが変えた項目だけを最新の内容に反映します。</p>
+          )}
+          <div className="btnrow">
+            <button className="btn btn-sec" onClick={() => store.dismissStockCheck()}>あとで</button>
+            <button className="btn btn-pri" onClick={() => void store.acceptStockCheck()}>両方を反映{stockCheck.save ? 'して保存' : 'する'}</button>
+          </div>
+        </Dialog>
+      )}
       {conflicts && (
         <Dialog>
           <h2>ほかの人が先に更新しています</h2>
           <p style={{ fontSize: 13 }}>
             {[...new Set(conflicts.map((c) => c.updated_by))].join('・')} さんが同じデータを更新しました（{conflicts.length}件）。
           </p>
-          <div className="btnrow"><button className="btn btn-pri" onClick={() => store.reload(false).then(() => store.save())}>最新を読み込んで自分の変更を反映</button></div>
+          <div className="btnrow"><button className="btn btn-pri" onClick={() => void store.save(true)}>最新を読み込んで自分の変更を反映</button></div>
           <div className="btnrow"><button className="btn btn-danger" onClick={() => store.reload(true)}>自分の変更を捨てて最新にする</button></div>
           <div className="btnrow"><button className="btn btn-sec" onClick={() => store.dismissConflicts()}>あとで</button></div>
         </Dialog>

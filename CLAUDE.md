@@ -43,6 +43,7 @@ npx tsc --noEmit # 型チェックだけ
   - `record.ts` — 「食べた？」の記録（在庫を減らす・初回日と状態の更新）、昨日までの14日間の未記録の回 `unrecordedMeals`、段階を上げる提案
   - `batches.ts` — 作成日ごとの在庫（stocks の `batches` 列「YYYY-MM-DD:個数,…」）。`getBatches`（列が空なら made_date に quantity 個）、`setBatches`（quantity＝合計・made_date＝残りの最古をそろえる）、`addBatch`、`changeQty`（減らすのは古い分から）。在庫を変えるときは quantity を直接書かずにこれを通す
   - `undo.ts` — 保存前の変更の取り消し。`store` が変更前の行（`origin`、キャッシュにも保存）を覚え、`planUndo` / `planUndoAll` で戻す計画を作る（「食べた」の取り消しは在庫・はじめて食べた日も戻す）。明細の「前 → 後」＝`changeDetail`
+  - `merge.ts` — 未保存の変更を最新データに載せ直す `mergeLatest`。在庫は上書きではなく増減を当て（`batches.rebaseBatches`）、同じ回の「食べた」の重なりは二重に減らさない。ほかは自分が変えた列だけ。変更前と在庫が違えば `diffs` を返し、`store` が保存・読み直しの前に確認を出す（`stockCheck`）
   - `acks.ts` — 1日チェックの承認（settings の `ack:YYYY-MM-DD` に承認した警告の文言を JSON 配列で保存）。承認済みは `dayMark` の印・件数に数えない
   - `prompt.ts` — 生成AIのチャットに貼る献立の相談文 `buildPrompt`（期間・離乳期 `weaning_phase`・ストック残・既食/未食・ルール・予定・答え方）。新食材を入れない指定もできる
   - `report.ts` — きろく PDF（たべものずかん）の内容 `buildReport`（食べた食材・はじめて食べた日・年表・カレンダー）
